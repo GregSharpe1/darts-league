@@ -32,18 +32,23 @@ func (h ReturningRegistrationHandler) selection(w http.ResponseWriter, r *http.R
 	if !readTournamentJSON(w, r, &req) {
 		return 0, "", "", false
 	}
-	if req.IdentityID <= 0 {
+	displayName, nickname, ok := resolveReturningProfile(w, r, h.Profiles, competition, req.IdentityID)
+	return req.IdentityID, displayName, nickname, ok
+}
+
+func resolveReturningProfile(w http.ResponseWriter, r *http.Request, profiles playerstats.Service, competition playerstats.ReturningCompetition, identityID int64) (string, string, bool) {
+	if identityID <= 0 {
 		writeError(w, http.StatusBadRequest, "invalid_profile", "Choose an existing player profile.")
-		return 0, "", "", false
+		return "", "", false
 	}
-	displayName, nickname, err := h.Profiles.ReturningName(r.Context(), competition, req.IdentityID)
+	displayName, nickname, err := profiles.ReturningName(r.Context(), competition, identityID)
 	if err != nil {
 		if !writeReturningError(w, err) {
 			writeError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "The player directory is temporarily unavailable.")
 		}
-		return 0, "", "", false
+		return "", "", false
 	}
-	return req.IdentityID, displayName, nickname, true
+	return displayName, nickname, true
 }
 
 func (h ReturningRegistrationHandler) leagueProfiles(w http.ResponseWriter, r *http.Request) {

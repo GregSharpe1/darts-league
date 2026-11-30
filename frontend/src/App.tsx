@@ -12,6 +12,7 @@ import { StandingsPage } from './pages/standings/StandingsPage'
 import { RegisterPage } from './pages/register/RegisterPage'
 import { AdminTournamentsPage } from './pages/tournaments/AdminTournamentsPage'
 import { TournamentPage } from './pages/tournaments/TournamentPage'
+import { TournamentPlayerSignupPage } from './pages/tournaments/TournamentTeamSignup'
 import { TournamentsPage } from './pages/tournaments/TournamentsPage'
 import { AdminPage } from './pages/admin/AdminPage'
 import { PlayerIdentityPage } from './pages/admin/PlayerIdentityPage'
@@ -93,6 +94,7 @@ function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/tournaments" element={<TournamentsPage />} />
           <Route path="/tournaments/:slug" element={<TournamentPage />} />
+          <Route path="/tournaments/:slug/players/new/:slot" element={<TournamentPlayerSignupPage />} />
           <Route path="/matches/:fixtureId" element={<MatchPage />} />
           <Route path="/players" element={<PlayerDirectoryPage />} />
           <Route path="/players/records" element={<PlayerRecordsPage />} />

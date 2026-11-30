@@ -23,3 +23,11 @@ CREATE TABLE IF NOT EXISTS player_identity_decisions (
     actor TEXT NOT NULL,
     decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS signup_player_profiles (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    identity_id BIGINT NOT NULL DEFAULT nextval('player_identity_id_seq'),
+    display_name TEXT NOT NULL,
+    display_name_normalized TEXT NOT NULL UNIQUE,
+    nickname TEXT NOT NULL DEFAULT ''
+);

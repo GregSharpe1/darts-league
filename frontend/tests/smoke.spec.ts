@@ -404,10 +404,8 @@ test('register, assign divisions, start season, enter result, and view division 
   await newLeaguePlayer.hover()
   await expect(newLeaguePlayer).toHaveCSS('color', 'rgb(246, 241, 235)')
   await expect(page.getByRole('button', { name: 'Register for the league' })).toBeDisabled()
-  const leagueSearch = page.getByLabel('Search previous players by first name or nickname')
-  await leagueSearch.fill('LuKe')
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
   await expect(page.getByLabel('Previous player profile').getByRole('option', { name: /The Freeze/ })).toHaveCount(1)
-  await leagueSearch.fill('freeze')
   await page.getByLabel('Previous player profile').selectOption({ label: `The Freeze / ${leagueName}` })
   const returningIdentity = Number(await page.getByLabel('Previous player profile').inputValue())
   await captureScreenshot(page, 'returning-league.png')
@@ -417,6 +415,8 @@ test('register, assign divisions, start season, enter result, and view division 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.getByRole('button', { name: 'Register for the league' }).click()
   await expect(page.getByText('The Freeze is registered and waiting for division assignment.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign up as a new player' })).toHaveCount(0)
+  await captureScreenshot(page, 'league-signup-success.png')
   await page.reload()
   const eligibleLeaguePlayers = page.getByLabel('Previous player profile')
   await expect(eligibleLeaguePlayers.getByRole('option', { name: /The Iceman/ })).toHaveCount(1)
@@ -748,17 +748,14 @@ test('admins open a tournament and manage public entries independently of the le
     await expect(publicPage).toHaveURL(new RegExp(`/tournaments/${secondSlug}$`))
     await expect(selection.getByRole('option', { name: /Sharp Shot/ })).toHaveCount(1)
     await expect(selection.getByRole('option', { name: /Alex Morgan|Sam Patel/ })).toHaveCount(0)
-    const tournamentSearch = publicPage.getByLabel('Search previous players by first name or nickname')
-    await tournamentSearch.fill('MaYa')
-    await expect(selection.getByRole('option', { name: /Sharp Shot/ })).toHaveCount(1)
-    await expect(selection.getByRole('option', { name: 'Choose a player' })).toHaveCount(1)
-    await expect(selection.getByRole('option')).toHaveCount(2)
-    await tournamentSearch.fill('sharp shot')
+    await expect(publicPage.getByRole('searchbox')).toHaveCount(0)
     await selection.selectOption({ label: `Sharp Shot / ${eventName}` })
     await captureScreenshot(publicPage, 'returning-tournament.png')
     const identity_id = Number(await selection.inputValue())
     await publicPage.getByRole('button', { name: 'Enter tournament' }).click()
     await expect(publicPage.getByText('Sharp Shot is registered for Cardiff Spring Knockout.')).toBeVisible()
+    await expect(publicPage.getByRole('link', { name: 'Sign up as a new player' })).toHaveCount(0)
+    await captureScreenshot(publicPage, 'tournament-signup-success.png')
     expect((await publicPage.request.post(`/api/tournaments/${secondSlug}/returning-entry`, { data: { identity_id } })).status()).toBe(409)
     const eligible = await (await publicPage.request.get(`/api/tournaments/${secondSlug}/returning-entry`)).json()
     expect(eligible.map((profile: { identity_id: number }) => profile.identity_id)).not.toContain(identity_id)
@@ -861,4 +858,101 @@ test('an admin can confirm deletion of an open tournament and its entries', asyn
   await expect(directory.getByRole('link', { name, exact: true })).toHaveCount(0)
   await page.goto(publicPath)
   await expect(page.getByText('Tournament was not found.')).toBeVisible()
+})
+
+test('two public entrants can register together in a manual doubles tournament', async ({ page, browser }) => {
+  const slug = 'joint-entry-cup'
+  const adminPath = `/api/admin/tournaments/${slug}`
+  await page.goto('/admin')
+  await page.getByLabel('Username').fill('admin')
+  await page.getByLabel('Password').fill('change-me')
+  await page.getByRole('button', { name: /unlock admin tools/i }).click()
+  await expect(page.getByRole('heading', { name: /league settings/i })).toBeVisible()
+
+  const previousSlug = 'previous-doubles-cup'
+  const previousAdmin = `/api/admin/tournaments/${previousSlug}`
+  const previousPublic = `/api/tournaments/${previousSlug}`
+  expect((await page.request.post('/api/admin/tournaments', {
+    data: { name: 'Previous Doubles Cup', starts_on: '2027-03-06', pairing: 'manual' },
+  })).status()).toBe(201)
+  expect((await page.request.put(`${previousAdmin}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+  const existingProfiles = []
+  for (const names of [
+    [{ display_name: 'Alex Taylor' }, { display_name: 'Beth Parks', nickname: 'Bullseye' }],
+    [{ display_name: 'Callum Reid' }, { display_name: 'Dana Ellis' }],
+  ]) {
+    const players = []
+    for (const player of names) {
+      const response = await page.request.post('/api/players/profiles', { data: player })
+      expect(response.status()).toBe(201)
+      players.push(await response.json())
+    }
+    existingProfiles.push(...players)
+    expect((await page.request.post(`${previousPublic}/teams`, { data: { players } })).status()).toBe(201)
+  }
+  expect((await page.request.put(`${previousAdmin}/registration`, { data: { registration_open: false } })).ok()).toBe(true)
+  expect((await page.request.post(`${previousAdmin}/start`)).ok()).toBe(true)
+
+  expect((await page.request.post('/api/admin/tournaments', {
+    data: { name: 'Joint Entry Cup', starts_on: '2027-03-20', pairing: 'manual' },
+  })).status()).toBe(201)
+  expect((await page.request.put(`${adminPath}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+
+  const publicPage = await browser.newPage({ baseURL: page.url() })
+  try {
+    await publicPage.goto(`/tournaments/${slug}`)
+    await expect(publicPage.getByRole('heading', { name: 'Team sign-up' })).toBeVisible()
+    await expect(publicPage.getByLabel('Entry type')).toHaveCount(0)
+    const individual = await publicPage.request.post(`/api/tournaments/${slug}/entries`, { data: { display_name: 'Solo Entrant' } })
+    expect(individual.status()).toBe(409)
+    expect((await individual.json()).error.code).toBe('team_registration_required')
+    await expect(publicPage.getByRole('searchbox')).toHaveCount(0)
+    await publicPage.getByLabel('First player', { exact: true }).selectOption({ label: 'Alex Taylor / Previous Doubles Cup' })
+    await expect(publicPage.getByLabel('Partner', { exact: true }).getByRole('option', { name: 'Alex Taylor / Previous Doubles Cup' })).toHaveCount(0)
+    await publicPage.getByLabel('Partner', { exact: true }).selectOption({ label: 'Bullseye / Previous Doubles Cup' })
+    await expect(publicPage.getByLabel('Partner display name')).toHaveCount(0)
+    await captureScreenshot(publicPage, 'doubles-team-signup.png')
+    await publicPage.getByRole('button', { name: 'Enter team' }).click()
+    await expect(publicPage.getByText('Alex Taylor & Bullseye are registered as a team for Joint Entry Cup.')).toBeVisible()
+
+    await page.goto(`/admin/tournaments/${slug}`)
+    await expect(page.getByRole('heading', { name: 'Entrants (2)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unpair Alex Taylor and Beth Parks' })).toBeVisible()
+    await expect(page.getByText('0 of 2 entrants still need a partner.')).toBeVisible()
+
+    const randomSlug = 'random-entry-cup'
+    expect((await page.request.post('/api/admin/tournaments', {
+      data: { name: 'Random Entry Cup', starts_on: '2027-03-20', pairing: 'random' },
+    })).status()).toBe(201)
+    expect((await page.request.put(`/api/admin/tournaments/${randomSlug}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+    await publicPage.getByLabel('First player', { exact: true }).selectOption({ label: 'Callum Reid / Previous Doubles Cup' })
+    await expect(publicPage.getByRole('button', { name: 'Enter team' })).toBeDisabled()
+    await publicPage.getByRole('link', { name: 'Add a new player for partner' }).click()
+    await expect(publicPage).toHaveURL(/\/players\/new\/partner$/)
+    await expect(publicPage.getByRole('heading', { name: 'Add a new player' })).toBeVisible()
+    await publicPage.getByLabel('Display name').fill('New Entrant')
+    await captureScreenshot(publicPage, 'doubles-create-player.png')
+    await publicPage.getByRole('button', { name: 'Save player profile' }).click()
+    await expect(publicPage).toHaveURL(new RegExp(`/tournaments/${slug}$`))
+    await expect(publicPage.getByLabel('First player', { exact: true })).toHaveValue(String(existingProfiles[2].identity_id))
+    await expect(publicPage.getByLabel('Partner', { exact: true }).locator('option:checked')).toHaveText('New Entrant / Player profile')
+    const stillTwoEntrants = await (await page.request.get(`${adminPath}/entries`)).json()
+    expect(stillTwoEntrants).toHaveLength(2)
+    const otherProfiles = await (await publicPage.request.get(`/api/tournaments/${randomSlug}/returning-entry`)).json()
+    expect(otherProfiles).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'New Entrant' })]))
+    expect((await publicPage.request.post('/api/players/profiles', { data: { display_name: ' new  entrant ' } })).status()).toBe(409)
+    await publicPage.getByRole('button', { name: 'Enter team' }).click()
+    await expect(publicPage.getByText('Callum Reid & New Entrant are registered as a team for Joint Entry Cup.')).toBeVisible()
+
+    await publicPage.goto(`/tournaments/${randomSlug}`)
+    await expect(publicPage.getByRole('heading', { name: 'Player sign-up' })).toBeVisible()
+    await expect(publicPage.getByRole('button', { name: 'Enter team' })).toHaveCount(0)
+    const team = await publicPage.request.post(`/api/tournaments/${randomSlug}/teams`, {
+      data: { players: existingProfiles.slice(0, 2) },
+    })
+    expect(team.status()).toBe(409)
+    expect((await publicPage.request.post(`/api/tournaments/${randomSlug}/entries`, { data: { display_name: 'Solo Entrant' } })).status()).toBe(201)
+  } finally {
+    await publicPage.close()
+  }
 })

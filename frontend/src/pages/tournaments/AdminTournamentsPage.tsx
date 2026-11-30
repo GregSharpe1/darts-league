@@ -1,10 +1,11 @@
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError } from '../../lib/api'
 import {
   type Tournament,
   type TournamentMatchFormat,
+  type TournamentPairing,
   useAdminTournaments,
   useCreateTournament,
   useDeleteTournament,
@@ -19,6 +20,7 @@ import { readError } from '../../lib/utils'
 import { TournamentDateRange } from './TournamentDate'
 import { TournamentList } from './TournamentList'
 import { TournamentFormat } from './TournamentFormat'
+import { TournamentPairs } from './TournamentPairs'
 import { TournamentScoreEditor } from './TournamentScoreEditor'
 
 function tournamentFinished(event: Tournament) {
@@ -65,6 +67,7 @@ export function AdminTournamentsPage() {
 function CreateTournament() {
   const navigate = useNavigate()
   const create = useCreateTournament()
+  const [doubles, setDoubles] = useState(false)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,6 +76,7 @@ function CreateTournament() {
       name: String(form.get('name')),
       starts_on: String(form.get('starts-on')),
       ends_on: String(form.get('ends-on')) || undefined,
+      pairing: doubles ? (form.get('pairing') as TournamentPairing) : undefined,
       ...readMatchFormat(form),
     }, {
       onSuccess: (tournament) => navigate(`/admin/tournaments/${tournament.slug}`),
@@ -95,6 +99,22 @@ function CreateTournament() {
           <label htmlFor="tournament-end-date">End date (optional)</label>
           <input id="tournament-end-date" name="ends-on" type="date" disabled={create.isPending} />
         </div>
+        <div className="field">
+          <label htmlFor="tournament-type">Tournament type</label>
+          <select id="tournament-type" value={doubles ? 'doubles' : 'singles'} disabled={create.isPending} onChange={event => setDoubles(event.target.value === 'doubles')}>
+            <option value="singles">Singles</option>
+            <option value="doubles">Doubles</option>
+          </select>
+        </div>
+        {doubles ? (
+          <div className="field">
+            <label htmlFor="tournament-pairing">Doubles partners</label>
+            <select id="tournament-pairing" name="pairing" defaultValue="random" disabled={create.isPending}>
+              <option value="random">Random draw</option>
+              <option value="manual">Assign partners manually</option>
+            </select>
+          </div>
+        ) : null}
         <MatchFormatFields disabled={create.isPending} />
         <button type="submit" disabled={create.isPending}>{create.isPending ? 'Creating...' : 'Create tournament'}</button>
       </form>
@@ -139,7 +159,10 @@ function TournamentRoster({ event }: { event: Tournament }) {
   const updateEndDate = useUpdateTournamentEndDate(event.slug)
   const started = Boolean(event.bracket?.length)
   const finished = tournamentFinished(event)
-  const canStart = !event.registration_open && (entries.data?.length ?? 0) >= 2
+  const entrantCount = entries.data?.length ?? 0
+  const enoughEntrants = event.pairing ? entrantCount >= 4 && entrantCount % 2 === 0 : entrantCount >= 2
+  const pairsReady = event.pairing !== 'manual' || (event.pairs?.length ?? 0) * 2 === entrantCount
+  const canStart = !event.registration_open && enoughEntrants && pairsReady
   const canDelete = event.registration_open && !started
   const tournamentBusy = updateFormat.isPending || updateEndDate.isPending || start.isPending || deleteTournament.isPending
 
@@ -160,7 +183,9 @@ function TournamentRoster({ event }: { event: Tournament }) {
         <p>{event.ends_on && event.ends_on !== event.starts_on ? 'Event dates' : started ? 'Event date' : 'Starts'}{' '}
           <TournamentDateRange startsOn={event.starts_on} endsOn={event.ends_on} />
         </p>
-        {!started && !event.registration_open && entries.isSuccess && !canStart ? <p>At least two entrants are needed to draw the bracket.</p> : null}
+        {!started && !event.registration_open && entries.isSuccess && !canStart ? <p>{!enoughEntrants
+          ? event.pairing ? 'Doubles needs an even number of entrants and at least four.' : 'At least two entrants are needed to draw the bracket.'
+          : 'Assign a partner to every entrant to draw the bracket.'}</p> : null}
         <div className="toolbar-actions tournament-registration-actions">
           <Link className="button-link secondary-button" to={`/tournaments/${event.slug}`}>{started ? 'View bracket' : 'Public sign-up page'}</Link>
           {!started ? (
@@ -218,6 +243,9 @@ function TournamentRoster({ event }: { event: Tournament }) {
         </div>
       </article>
       <article className="admin-card">
+        {event.pairing && entries.isSuccess ? (
+          <TournamentPairs event={event} entries={entries.data} disabled={tournamentBusy || remove.isPending} />
+        ) : null}
         <h2>Entrants{entries.data ? ` (${entries.data.length})` : ''}</h2>
         {entries.isPending ? <StateNotice message="Loading entrants..." compact /> : null}
         {entries.error ? <StateNotice tone="error" message={readError(entries.error)} compact /> : null}

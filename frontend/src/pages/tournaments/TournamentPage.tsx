@@ -1,13 +1,14 @@
 import { Link, useParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError } from '../../lib/api'
-import { type Tournament, useTournament, useTournamentSignup } from '../../lib/tournamentsApi'
+import { type Tournament, tournamentReturningEntry, useTournament, useTournamentSignup } from '../../lib/tournamentsApi'
 import { readError } from '../../lib/utils'
 import { ReturningPlayerSignup } from '../register/ReturningPlayerSignup'
 import { PlayerSignupForm } from '../register/PlayerSignupForm'
 import { TournamentDate } from './TournamentDate'
 import { TournamentBracket } from './TournamentBracket'
 import { TournamentFormat } from './TournamentFormat'
+import { TournamentTeamSignup } from './TournamentTeamSignup'
 import '../register/competitionSignup.css'
 
 export function TournamentPage() {
@@ -20,6 +21,7 @@ function TournamentRegistration({ slug }: { slug: string }) {
   const signup = useTournamentSignup(slug)
   const notFound = eventQuery.error instanceof ApiError && eventQuery.error.status === 404
   const event = notFound ? undefined : eventQuery.data
+  const returningEndpoint = tournamentReturningEntry(slug)
   const error = eventQuery.error ? <StateNotice tone="error" message={readError(eventQuery.error)} /> : null
 
   if (!event) {
@@ -32,6 +34,12 @@ function TournamentRegistration({ slug }: { slug: string }) {
         {eventQuery.isPending ? <StateNotice message="Loading tournament..." /> : error}
       </>
     )
+  }
+
+  const tournamentName = event.name
+  async function registerIndividual(entry: { display_name: string; nickname: string }) {
+    const { preferred_name } = await signup.mutateAsync(entry)
+    return `${preferred_name} is registered for ${tournamentName}.`
   }
 
   if (event.bracket) {
@@ -86,19 +94,20 @@ function TournamentRegistration({ slug }: { slug: string }) {
 
         <section className="competition-entry" aria-labelledby="competition-entry-title">
           {event.registration_open ? <p className="competition-entry-status">Registration open</p> : null}
-          <h2 id="competition-entry-title">{event.registration_open ? 'Player sign-up' : 'Registration closed'}</h2>
-          {event.registration_open ? (
+          <h2 id="competition-entry-title">{event.registration_open
+            ? event.pairing === 'manual' ? 'Team sign-up' : 'Player sign-up'
+            : 'Registration closed'}</h2>
+          {event.registration_open && event.pairing === 'manual' ? (
+            <TournamentTeamSignup event={event} />
+          ) : event.registration_open ? (
             <ReturningPlayerSignup action="Enter tournament"
-              endpoint={`/api/tournaments/${encodeURIComponent(event.slug)}/returning-entry`}
+              endpoint={returningEndpoint}
               successMessage={name => `${name} is registered for ${event.name}.`}>
               <PlayerSignupForm
                 action="Enter tournament"
                 busy={signup.isPending}
                 error={signup.error}
-                onRegister={async (entry) => {
-                  const { preferred_name } = await signup.mutateAsync(entry)
-                  return `${preferred_name} is registered for ${event.name}.`
-                }}
+                onRegister={registerIndividual}
               />
             </ReturningPlayerSignup>
           ) : <Link className="button-link" to="/tournaments">Find another tournament</Link>}
@@ -114,10 +123,11 @@ function TournamentRules({ event }: { event: Tournament }) {
     <section className="content-panel tournament-rules" aria-labelledby="tournament-rules-heading">
       <h2 id="tournament-rules-heading">Tournament rules</h2>
       <ul className="tournament-rules-list">
-        <li>This is a single-elimination knockout. The winner advances and the loser is eliminated. A bye advances a player automatically.</li>
+        <li>This is a single-elimination knockout. The winner advances and the loser is eliminated. A bye advances a {event.pairing ? 'team' : 'player'} automatically.</li>
         <li>Each match is {event.game_variant}, first to {event.legs_to_win} {event.legs_to_win === 1 ? 'leg' : 'legs'}.</li>
+        {event.pairing ? <li>{event.pairing === 'random' ? 'Enter individually. Partners are drawn at random when the bracket is published.' : 'Enter with your doubles partner in one sign-up.'} Teams stay together throughout the tournament.</li> : null}
         {event.ends_on ? (
-          <li>Finish your matches by the end of <TournamentDate date={event.ends_on} /> (UK time). The organiser arranges Autodarts simulations for the remaining matches, with a bot representing each player.</li>
+          <li>Finish your matches by the end of <TournamentDate date={event.ends_on} /> (UK time).{event.pairing ? '' : ' The organiser arranges Autodarts simulations for the remaining matches, with a bot representing each player.'}</li>
         ) : null}
       </ul>
     </section>

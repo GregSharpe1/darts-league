@@ -29,18 +29,31 @@ type BracketMatch struct {
 type Bracket [][]BracketMatch
 
 func DrawBracket(event Event, entries []Entry) (Bracket, error) {
+	published, err := event.Publish(entries)
+	return published.Bracket, err
+}
+
+func (event Event) Publish(entries []Entry) (Event, error) {
 	if len(event.Bracket) != 0 {
-		return event.Bracket, nil
+		return event, nil
 	}
 	if event.RegistrationOpen {
-		return nil, ErrCloseBeforeStart
+		return Event{}, ErrCloseBeforeStart
 	}
 	if len(entries) < 2 {
-		return nil, ErrTooFewEntrants
+		return Event{}, ErrTooFewEntrants
 	}
 	draw := slices.Clone(entries)
+	if event.Pairing != "" {
+		var err error
+		event.Pairs, draw, err = event.drawTeams(entries)
+		if err != nil {
+			return Event{}, err
+		}
+	}
 	rand.Shuffle(len(draw), func(i, j int) { draw[i], draw[j] = draw[j], draw[i] })
-	return buildBracket(draw), nil
+	event.Bracket = buildBracket(draw)
+	return event, nil
 }
 
 func buildBracket(entries []Entry) Bracket {

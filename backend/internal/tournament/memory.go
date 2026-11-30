@@ -97,11 +97,10 @@ func (s *MemoryStore) StartTournament(_ context.Context, slug string) (Event, er
 	if !exists {
 		return Event{}, ErrNotFound
 	}
-	bracket, err := DrawBracket(event, s.entries[slug])
+	event, err := event.Publish(s.entries[slug])
 	if err != nil {
 		return Event{}, err
 	}
-	event.Bracket = bracket
 	s.events[slug] = event
 	return event, nil
 }
@@ -140,20 +139,50 @@ func (s *MemoryStore) CreateTournamentEntry(_ context.Context, slug string, entr
 	if !exists {
 		return Entry{}, ErrNotFound
 	}
-	if !event.RegistrationOpen {
-		return Entry{}, league.ErrRegistrationClosed
+	if err := event.CheckIndividualRegistration(); err != nil {
+		return Entry{}, err
 	}
-	name := league.NormalizeDisplayName(entry.DisplayName)
-	for _, existing := range s.entries[slug] {
-		if league.NormalizeDisplayName(existing.DisplayName) == name ||
-			(entry.ReturningIdentityID > 0 && existing.ReturningIdentityID == entry.ReturningIdentityID) {
-			return Entry{}, league.ErrDuplicatePlayerName
-		}
+	if duplicateEntry(s.entries[slug], entry) {
+		return Entry{}, league.ErrDuplicatePlayerName
 	}
 	entry.ID = s.nextEntryID
 	s.nextEntryID++
 	s.entries[slug] = append(s.entries[slug], entry)
 	return entry, nil
+}
+
+func (s *MemoryStore) CreateTournamentTeam(_ context.Context, slug string, roster [2]Entry) ([2]Entry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	event, exists := s.events[slug]
+	if !exists {
+		return [2]Entry{}, ErrNotFound
+	}
+	if err := event.CheckTeamRegistration(); err != nil {
+		return [2]Entry{}, err
+	}
+	entries := s.entries[slug]
+	if duplicateEntry(entries, roster[0]) || duplicateEntry(entries, roster[1]) || duplicateEntry(roster[:1], roster[1]) {
+		return [2]Entry{}, league.ErrDuplicatePlayerName
+	}
+	roster[0].ID, roster[1].ID = s.nextEntryID, s.nextEntryID+1
+	s.nextEntryID += 2
+	pair := Pair{roster[0].ID, roster[1].ID}
+	event.Pairs = append(slices.Clone(event.Pairs), pair)
+	s.events[slug] = event
+	s.entries[slug] = append(entries, roster[:]...)
+	return roster, nil
+}
+
+func duplicateEntry(entries []Entry, entry Entry) bool {
+	name := league.NormalizeDisplayName(entry.DisplayName)
+	for _, existing := range entries {
+		if league.NormalizeDisplayName(existing.DisplayName) == name ||
+			(entry.ReturningIdentityID > 0 && existing.ReturningIdentityID == entry.ReturningIdentityID) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *MemoryStore) ListTournamentEntries(_ context.Context, slug string) ([]Entry, error) {
@@ -180,6 +209,8 @@ func (s *MemoryStore) DeleteTournamentEntry(_ context.Context, slug string, id i
 	if index < 0 {
 		return ErrEntryNotFound
 	}
+	event.RemoveEntryPair(id)
+	s.events[slug] = event
 	s.entries[slug] = slices.Delete(entries, index, index+1)
 	return nil
 }

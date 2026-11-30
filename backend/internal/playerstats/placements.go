@@ -84,6 +84,11 @@ func (s Service) publishedEvents(ctx context.Context) ([]publishedEvent, error) 
 				publishedIDs[slot.EntryID] = !slot.Bye
 			}
 		}
+		for _, pair := range event.Pairs {
+			if publishedIDs[pair[0]] {
+				publishedIDs[pair[1]] = true
+			}
+		}
 		entries = slices.DeleteFunc(entries, func(entry tournament.Entry) bool { return !publishedIDs[entry.ID] })
 		published = append(published, publishedEvent{Event: event, entries: entries})
 	}
@@ -173,6 +178,24 @@ func (s Service) returningProfiles(ctx context.Context, competition ReturningCom
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	seen := make(map[int64]bool, len(profiles))
+	for _, profile := range profiles {
+		seen[profile.IdentityID] = true
+	}
+	for _, entry := range snapshot.Entries {
+		if entry.Kind != "profile" || seen[entry.IdentityID] {
+			continue
+		}
+		seen[entry.IdentityID] = true
+		name := entry.DisplayName
+		if entry.Nickname != "" {
+			name = entry.Nickname
+		}
+		profiles = append(profiles, Profile{
+			IdentityID: entry.IdentityID, Name: name, DisplayName: entry.DisplayName, Competition: entry.Competition,
+			registrationName: entry.DisplayName, registrationNickname: entry.Nickname,
+		})
+	}
 	entered := make(map[int64]bool)
 	names := make(map[string]bool)
 	for _, entry := range snapshot.Entries {
@@ -209,7 +232,7 @@ func (s Service) EligibleReturningProfiles(ctx context.Context, competition Retu
 	return eligible, nil
 }
 
-// ReturningName only accepts identities with a public, previously published entry.
+// ReturningName accepts saved profiles and identities with a previously published entry.
 func (s Service) ReturningName(ctx context.Context, competition ReturningCompetition, identityID int64) (displayName, nickname string, err error) {
 	profiles, entered, names, err := s.returningProfiles(ctx, competition)
 	if err != nil {
@@ -287,7 +310,14 @@ func (s Service) best(ctx context.Context, entry entryKey, name string, events [
 			if index[entryKey{"tournament", entry.ID}] != identityID {
 				continue
 			}
-			position, tied := tournamentFinish(event.Bracket, entry.ID)
+			bracketID := entry.ID
+			for _, pair := range event.Pairs {
+				if pair[1] == entry.ID {
+					bracketID = pair[0]
+					break
+				}
+			}
+			position, tied := tournamentFinish(event.Bracket, bracketID)
 			if position > 0 && (best.Tournament == nil || position < best.Tournament.Position) {
 				best.Tournament = &Placement{Position: position, Competition: event.Name, TournamentSlug: event.Slug, Tied: tied}
 			}

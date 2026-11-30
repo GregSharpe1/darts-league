@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError, request } from '../../lib/api'
-import { filterPlayerProfiles } from '../../lib/playerDirectory'
-import type { PlayerProfile } from '../../lib/playerDirectory'
+import { sortPlayerProfiles, returningProfilesKey, useReturningProfiles } from '../../lib/playerDirectory'
 import { readError } from '../../lib/utils'
 
 type ReturningProps = {
@@ -17,29 +16,31 @@ type ReturningProps = {
 export function ReturningPlayerSignup({ children, ...props }: ReturningProps & { children: ReactNode }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
+  const [registered, setRegistered] = useState(false)
   return params.get('new') === '1' ? <>
     {children}
     <p className="competition-signup-alternate"><Link className="text-link" to={pathname}>Returning player? Select your profile</Link></p>
   </> : <>
-    <ReturningPlayerForm key={props.endpoint} {...props} />
-    <p className="competition-signup-alternate"><Link className="text-link" to="?new=1">Sign up as a new player</Link></p>
+    <ReturningPlayerForm key={props.endpoint} {...props} onRegistered={() => setRegistered(true)} />
+    {registered ? null : (
+      <p className="competition-signup-alternate"><Link className="text-link" to="?new=1">Sign up as a new player</Link></p>
+    )}
   </>
 }
 
-function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProps) {
-  const [search, setSearch] = useState('')
+function ReturningPlayerForm({ action, endpoint, successMessage, onRegistered }: ReturningProps & { onRegistered: () => void }) {
   const [identity, setIdentity] = useState('')
   const client = useQueryClient()
-  const queryKey = ['eligible-returning-players', endpoint]
-  const directory = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => request<PlayerProfile[]>(endpoint, { signal, cache: 'no-store' }),
-  })
+  const queryKey = returningProfilesKey(endpoint)
+  const directory = useReturningProfiles(endpoint)
   const enter = useMutation({
     mutationFn: () => request<{ preferred_name: string }>(endpoint, {
       method: 'POST', body: JSON.stringify({ identity_id: Number(identity) }),
     }),
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey })
+      onRegistered()
+    },
     onError: async error => {
       if (error instanceof ApiError && error.status === 409) {
         setIdentity('')
@@ -63,24 +64,16 @@ function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProp
     <p>No previous players are available to enter this competition.</p>
   </>
 
-  const profiles = filterPlayerProfiles(directory.data, search)
+  const profiles = sortPlayerProfiles(directory.data)
   return <form className="form-preview" onSubmit={event => { event.preventDefault(); enter.mutate() }}>
     <p>Choose the profile you played under to keep your previous results linked.</p>
-    <div className="field">
-      <label htmlFor="returning-search">Search previous players by first name or nickname</label>
-      <input id="returning-search" type="search" value={search} disabled={enter.isPending} onChange={event => {
-        setSearch(event.target.value)
-        setIdentity('')
-        enter.reset()
-      }} />
-    </div>
     <div className="field">
       <label htmlFor="returning-profile">Previous player profile</label>
       <select id="returning-profile" required value={identity} disabled={enter.isPending} onChange={event => {
         setIdentity(event.target.value)
         enter.reset()
       }}>
-        <option value="">{profiles.length ? 'Choose a player' : 'No matching players'}</option>
+        <option value="">Choose a player</option>
         {profiles.map(profile => <option key={profile.identity_id} value={profile.identity_id}>{profile.name} / {profile.competition}</option>)}
       </select>
     </div>

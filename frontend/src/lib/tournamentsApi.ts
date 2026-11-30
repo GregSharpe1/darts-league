@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, request } from './api'
+import { returningProfilesKey } from './playerDirectory'
 
 export type TournamentMatchFormat = {
   game_variant: string
   legs_to_win: number
 }
+
+export type TournamentPairing = 'random' | 'manual'
+export type TournamentPair = [number, number]
 
 export type Tournament = TournamentMatchFormat & {
   slug: string
@@ -12,10 +16,12 @@ export type Tournament = TournamentMatchFormat & {
   starts_on: string
   ends_on?: string
   registration_open: boolean
+  pairing?: TournamentPairing
+  pairs?: TournamentPair[]
   bracket?: BracketMatch[][]
 }
 
-export type TournamentSummary = Pick<Tournament, 'slug' | 'name' | 'starts_on' | 'ends_on' | 'registration_open'> & {
+export type TournamentSummary = Pick<Tournament, 'slug' | 'name' | 'starts_on' | 'ends_on' | 'registration_open' | 'pairing'> & {
   started: boolean
   finished?: boolean
 }
@@ -68,6 +74,34 @@ export function useTournamentSignup(slug: string) {
   })
 }
 
+export const tournamentReturningEntry = (slug: string) => `${publicPath(slug)}/returning-entry`
+
+export function useTournamentTeamSignup(slug: string) {
+  const client = useQueryClient()
+  const profilesKey = returningProfilesKey(tournamentReturningEntry(slug))
+  return useMutation({
+    mutationFn: (identities: [number, number]) =>
+      request<{ preferred_names: [string, string] }>(`${publicPath(slug)}/teams`, {
+        method: 'POST',
+        body: JSON.stringify({ players: identities.map(identity_id => ({ identity_id })) }),
+      }),
+    onError: async (error) => {
+      if (!(error instanceof ApiError)) return
+      if (error.code === 'registration_closed' || error.code === 'tournament_not_found') {
+        await client.invalidateQueries({ queryKey: eventKey(slug) })
+      }
+      if (error.status === 409) await client.invalidateQueries({ queryKey: profilesKey })
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: profilesKey }),
+        client.invalidateQueries({ queryKey: entryKey(slug) }),
+        client.invalidateQueries({ queryKey: adminKey, exact: true }),
+      ])
+    },
+  })
+}
+
 export function useAdminTournaments() {
   return useQuery({
     queryKey: adminKey,
@@ -79,7 +113,7 @@ export function useAdminTournaments() {
 export function useCreateTournament() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (event: Pick<Tournament, 'name' | 'starts_on' | 'ends_on'> & TournamentMatchFormat) =>
+    mutationFn: (event: Pick<Tournament, 'name' | 'starts_on' | 'ends_on' | 'pairing'> & TournamentMatchFormat) =>
       request<Tournament>(adminPath, { method: 'POST', body: JSON.stringify(event) }),
     onSuccess: async (event) => {
       client.setQueryData<Tournament[]>(adminKey, (events) => [...(events ?? []), event])
@@ -92,6 +126,7 @@ export function useCreateTournament() {
 }
 
 export type TournamentScoreCorrection = {
+  record?: boolean
   legs: [number, number]
   previous_legs: [number, number]
   entrants: [number, number]
@@ -208,5 +243,20 @@ export function useRemoveTournamentEntry(slug: string) {
     mutationFn: (id: number) =>
       request<void>(`${adminPath}/${encodeURIComponent(slug)}/entries/${id}`, { method: 'DELETE' }),
     onSettled: () => client.invalidateQueries({ queryKey: entryKey(slug) }),
+  })
+}
+
+export function useUpdateTournamentPair(slug: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ pair, remove }: { pair: TournamentPair; remove?: boolean }) =>
+      request<Tournament>(`${adminPath}/${encodeURIComponent(slug)}/pair`, {
+        method: 'PUT',
+        body: JSON.stringify({ pair, remove }),
+      }),
+    onSuccess: (event) => {
+      client.setQueryData<Tournament[]>(adminKey, events => events?.map(item => item.slug === slug ? event : item))
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: adminKey, exact: true }),
   })
 }
