@@ -75,8 +75,11 @@ function LeagueSeasonNavigation({ seasons, admin = false }: { seasons: LeagueSea
     <h2 id="player-seasons-title">League seasons</h2>
     <ul className="player-season-links">
       {seasons.map(season => <li key={season.season_id}>
-        <NavLink className="text-link" end to={`${admin ? '/admin' : ''}/seasons/${season.season_id}/players/${season.player_id}`}>
-          {season.name}
+        <NavLink end to={`${admin ? '/admin' : ''}/seasons/${season.season_id}/players/${season.player_id}`}>
+          {({ isActive }) => <>
+            <span>{season.name}</span>
+            {isActive ? <span className="player-season-status" aria-hidden="true">Viewing</span> : null}
+          </>}
         </NavLink>
       </li>)}
     </ul>
