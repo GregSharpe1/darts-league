@@ -21,6 +21,9 @@ func (s *Store) IdentitySnapshot(ctx context.Context) (playerstats.IdentitySnaps
 		SELECT e.identity_id, 'tournament', e.id, e.tournament_slug,
 			t.name, e.display_name, e.nickname, COALESCE(e.requested_identity_id, 0)
 		FROM tournament_entries e JOIN tournaments t ON t.slug = e.tournament_slug
+		UNION ALL
+		SELECT identity_id, 'profile', id, '', 'Player profile', display_name, nickname, 0
+		FROM signup_player_profiles
 		ORDER BY 1, 2, 3
 	`)
 	if err != nil {
@@ -50,6 +53,18 @@ func (s *Store) IdentitySnapshot(ctx context.Context) (playerstats.IdentitySnaps
 	return playerstats.IdentitySnapshot{Entries: entries, Separated: separated}, rows.Err()
 }
 
+func (s *Store) CreateSignupProfile(ctx context.Context, displayName, nickname string) (int64, error) {
+	var id int64
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO signup_player_profiles (display_name, display_name_normalized, nickname)
+		VALUES ($1, $2, $3) ON CONFLICT (display_name_normalized) DO NOTHING RETURNING identity_id
+	`, displayName, league.NormalizeDisplayName(displayName), nickname).Scan(&id)
+	if err == pgx.ErrNoRows {
+		return 0, league.ErrDuplicatePlayerName
+	}
+	return id, err
+}
+
 func (s *Store) DecideIdentity(ctx context.Context, decision playerstats.IdentityDecision) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -61,7 +76,7 @@ func (s *Store) DecideIdentity(ctx context.Context, decision playerstats.Identit
 		return err
 	}
 	left, right := min(decision.Left, decision.Right), max(decision.Left, decision.Right)
-	for _, table := range []string{"players", "tournament_entries"} {
+	for _, table := range []string{"players", "tournament_entries", "signup_player_profiles"} {
 		rows, err := tx.Query(ctx, `SELECT id FROM `+table+` WHERE identity_id IN ($1, $2) ORDER BY id FOR UPDATE`, left, right)
 		if err != nil {
 			return err
@@ -100,6 +115,9 @@ func mergeIdentities(ctx context.Context, tx pgx.Tx, keep, retire int64) error {
 	if _, err := tx.Exec(ctx, `UPDATE tournament_entries SET identity_id = $1 WHERE identity_id = $2`, keep, retire); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `UPDATE signup_player_profiles SET identity_id = $1 WHERE identity_id = $2`, keep, retire); err != nil {
+		return err
+	}
 	for _, table := range []string{"players", "tournament_entries"} {
 		if _, err := tx.Exec(ctx, `UPDATE `+table+` SET requested_identity_id = $1 WHERE requested_identity_id = $2`, keep, retire); err != nil {
 			return err
@@ -124,7 +142,8 @@ func verifyReturningIdentity(ctx context.Context, tx pgx.Tx, identityID, seasonI
 	}
 	var exists, entered bool
 	if err := tx.QueryRow(ctx, `SELECT
-		EXISTS (SELECT 1 FROM players WHERE identity_id = $1) OR EXISTS (SELECT 1 FROM tournament_entries WHERE identity_id = $1),
+		EXISTS (SELECT 1 FROM players WHERE identity_id = $1) OR EXISTS (SELECT 1 FROM tournament_entries WHERE identity_id = $1)
+		   OR EXISTS (SELECT 1 FROM signup_player_profiles WHERE identity_id = $1),
 		EXISTS (SELECT 1 FROM players WHERE season_id = $2 AND (identity_id = $1 OR requested_identity_id = $1))
 		  OR EXISTS (SELECT 1 FROM tournament_entries WHERE tournament_slug = $3 AND (identity_id = $1 OR requested_identity_id = $1))
 	`, identityID, seasonID, tournamentSlug).Scan(&exists, &entered); err != nil {

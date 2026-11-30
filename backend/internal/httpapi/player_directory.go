@@ -14,10 +14,28 @@ type PlayerDirectoryHandler struct {
 }
 
 func (h PlayerDirectoryHandler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/players/profiles", matchNoStore(h.createSignupProfile))
 	mux.HandleFunc("GET /api/players", matchNoStore(h.directory))
 	mux.HandleFunc("GET /api/players/records", matchNoStore(h.records))
 	mux.HandleFunc("GET /api/seasons/{seasonID}/players/{playerID}/placements", matchNoStore(h.leaguePlacements))
 	mux.HandleFunc("GET /api/tournaments/{slug}/players/{entryID}/placements", matchNoStore(h.tournamentPlacements))
+}
+
+func (h PlayerDirectoryHandler) createSignupProfile(w http.ResponseWriter, r *http.Request) {
+	var req registerPlayerRequest
+	if !readTournamentJSON(w, r, &req) {
+		return
+	}
+	id, err := h.Service.CreateSignupProfile(r.Context(), req.DisplayName, req.Nickname)
+	if errors.Is(err, league.ErrDuplicatePlayerName) {
+		writeError(w, http.StatusConflict, "duplicate_display_name", "A player with that name already has a profile. Select the existing profile.")
+		return
+	}
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"identity_id": id})
 }
 
 func (h PlayerDirectoryHandler) directory(w http.ResponseWriter, r *http.Request) {

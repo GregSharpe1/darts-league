@@ -74,17 +74,16 @@ export function useTournamentSignup(slug: string) {
   })
 }
 
-export type TournamentTeamPlayer = { display_name: string; nickname: string } | { identity_id: number }
 export const tournamentReturningEntry = (slug: string) => `${publicPath(slug)}/returning-entry`
 
 export function useTournamentTeamSignup(slug: string) {
   const client = useQueryClient()
   const profilesKey = returningProfilesKey(tournamentReturningEntry(slug))
   return useMutation({
-    mutationFn: (players: [TournamentTeamPlayer, TournamentTeamPlayer]) =>
+    mutationFn: (identities: [number, number]) =>
       request<{ preferred_names: [string, string] }>(`${publicPath(slug)}/teams`, {
         method: 'POST',
-        body: JSON.stringify({ players }),
+        body: JSON.stringify({ players: identities.map(identity_id => ({ identity_id })) }),
       }),
     onError: async (error) => {
       if (!(error instanceof ApiError)) return

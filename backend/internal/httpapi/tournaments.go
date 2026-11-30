@@ -114,10 +114,7 @@ func (h TournamentHandler) register(w http.ResponseWriter, r *http.Request) {
 
 func (h TournamentHandler) registerTeam(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Players []struct {
-			registerPlayerRequest
-			IdentityID *int64 `json:"identity_id"`
-		} `json:"players"`
+		Players []returningEntry `json:"players"`
 	}
 	if !readTournamentJSON(w, r, &req) {
 		return
@@ -127,22 +124,26 @@ func (h TournamentHandler) registerTeam(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	slug := r.PathValue("slug")
+	event, err := h.Service.Store.GetTournament(r.Context(), slug)
+	if err == nil {
+		err = event.CheckTeamRegistration()
+	}
+	if err != nil {
+		writeTournamentError(w, err)
+		return
+	}
+	if req.Players[0].IdentityID == req.Players[1].IdentityID && req.Players[0].IdentityID > 0 {
+		writeError(w, http.StatusBadRequest, "duplicate_team_player", "Choose two different player profiles.")
+		return
+	}
 	competition := playerstats.ReturningCompetition{Kind: "tournament", Scope: slug}
 	var roster [2]tournament.Entry
 	for i, player := range req.Players {
-		if player.IdentityID == nil {
-			roster[i] = tournament.Entry{DisplayName: player.DisplayName, Nickname: player.Nickname}
-			continue
-		}
-		if player.DisplayName != "" || player.Nickname != "" {
-			writeError(w, http.StatusBadRequest, "invalid_team_player", "Choose a previous profile or enter a new player's details.")
-			return
-		}
-		displayName, nickname, ok := resolveReturningProfile(w, r, h.Profiles, competition, *player.IdentityID)
+		displayName, nickname, ok := resolveReturningProfile(w, r, h.Profiles, competition, player.IdentityID)
 		if !ok {
 			return
 		}
-		roster[i] = tournament.Entry{DisplayName: displayName, Nickname: nickname, ReturningIdentityID: *player.IdentityID}
+		roster[i] = tournament.Entry{DisplayName: displayName, Nickname: nickname, ReturningIdentityID: player.IdentityID}
 	}
 	team, err := h.Service.RegisterTeam(r.Context(), slug, roster)
 	if err != nil {

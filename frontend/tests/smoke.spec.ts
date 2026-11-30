@@ -872,10 +872,18 @@ test('two public entrants can register together in a manual doubles tournament',
     data: { name: 'Previous Doubles Cup', starts_on: '2027-03-06', pairing: 'manual' },
   })).status()).toBe(201)
   expect((await page.request.put(`${previousAdmin}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
-  for (const players of [
-    [{ display_name: 'Alex Morgan' }, { display_name: 'Beth Davies', nickname: 'Bullseye' }],
+  const existingProfiles = []
+  for (const names of [
+    [{ display_name: 'Alex Taylor' }, { display_name: 'Beth Parks', nickname: 'Bullseye' }],
     [{ display_name: 'Callum Reid' }, { display_name: 'Dana Ellis' }],
   ]) {
+    const players = []
+    for (const player of names) {
+      const response = await page.request.post('/api/players/profiles', { data: player })
+      expect(response.status()).toBe(201)
+      players.push(await response.json())
+    }
+    existingProfiles.push(...players)
     expect((await page.request.post(`${previousPublic}/teams`, { data: { players } })).status()).toBe(201)
   }
   expect((await page.request.put(`${previousAdmin}/registration`, { data: { registration_open: false } })).ok()).toBe(true)
@@ -895,34 +903,48 @@ test('two public entrants can register together in a manual doubles tournament',
     expect(individual.status()).toBe(409)
     expect((await individual.json()).error.code).toBe('team_registration_required')
     await expect(publicPage.getByRole('searchbox')).toHaveCount(0)
-    await publicPage.getByLabel('Player previous profile').selectOption({ label: 'Alex Morgan / Previous Doubles Cup' })
-    await expect(publicPage.getByLabel('Partner previous profile').getByRole('option', { name: 'Alex Morgan / Previous Doubles Cup' })).toHaveCount(0)
-    await publicPage.getByLabel('Partner previous profile').selectOption({ label: 'Bullseye / Previous Doubles Cup' })
+    await publicPage.getByLabel('First player', { exact: true }).selectOption({ label: 'Alex Taylor / Previous Doubles Cup' })
+    await expect(publicPage.getByLabel('Partner', { exact: true }).getByRole('option', { name: 'Alex Taylor / Previous Doubles Cup' })).toHaveCount(0)
+    await publicPage.getByLabel('Partner', { exact: true }).selectOption({ label: 'Bullseye / Previous Doubles Cup' })
     await expect(publicPage.getByLabel('Partner display name')).toHaveCount(0)
     await captureScreenshot(publicPage, 'doubles-team-signup.png')
-    await publicPage.getByRole('button', { name: 'Enter as a team' }).click()
-    await expect(publicPage.getByText('Alex Morgan & Bullseye are registered as a team for Joint Entry Cup.')).toBeVisible()
+    await publicPage.getByRole('button', { name: 'Enter team' }).click()
+    await expect(publicPage.getByText('Alex Taylor & Bullseye are registered as a team for Joint Entry Cup.')).toBeVisible()
 
     await page.goto(`/admin/tournaments/${slug}`)
     await expect(page.getByRole('heading', { name: 'Entrants (2)' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Unpair Alex Morgan and Beth Davies' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unpair Alex Taylor and Beth Parks' })).toBeVisible()
     await expect(page.getByText('0 of 2 entrants still need a partner.')).toBeVisible()
-
-    await publicPage.getByLabel('Player previous profile').selectOption({ label: 'Callum Reid / Previous Doubles Cup' })
-    await publicPage.getByLabel('Partner display name').fill('New Entrant')
-    await publicPage.getByRole('button', { name: 'Enter as a team' }).click()
-    await expect(publicPage.getByText('Callum Reid & New Entrant are registered as a team for Joint Entry Cup.')).toBeVisible()
 
     const randomSlug = 'random-entry-cup'
     expect((await page.request.post('/api/admin/tournaments', {
       data: { name: 'Random Entry Cup', starts_on: '2027-03-20', pairing: 'random' },
     })).status()).toBe(201)
     expect((await page.request.put(`/api/admin/tournaments/${randomSlug}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+    await publicPage.getByLabel('First player', { exact: true }).selectOption({ label: 'Callum Reid / Previous Doubles Cup' })
+    await expect(publicPage.getByRole('button', { name: 'Enter team' })).toBeDisabled()
+    await publicPage.getByRole('link', { name: 'Add a new player for partner' }).click()
+    await expect(publicPage).toHaveURL(/\/players\/new\/partner$/)
+    await expect(publicPage.getByRole('heading', { name: 'Add a new player' })).toBeVisible()
+    await publicPage.getByLabel('Display name').fill('New Entrant')
+    await captureScreenshot(publicPage, 'doubles-create-player.png')
+    await publicPage.getByRole('button', { name: 'Save player profile' }).click()
+    await expect(publicPage).toHaveURL(new RegExp(`/tournaments/${slug}$`))
+    await expect(publicPage.getByLabel('First player', { exact: true })).toHaveValue(String(existingProfiles[2].identity_id))
+    await expect(publicPage.getByLabel('Partner', { exact: true }).locator('option:checked')).toHaveText('New Entrant / Player profile')
+    const stillTwoEntrants = await (await page.request.get(`${adminPath}/entries`)).json()
+    expect(stillTwoEntrants).toHaveLength(2)
+    const otherProfiles = await (await publicPage.request.get(`/api/tournaments/${randomSlug}/returning-entry`)).json()
+    expect(otherProfiles).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'New Entrant' })]))
+    expect((await publicPage.request.post('/api/players/profiles', { data: { display_name: ' new  entrant ' } })).status()).toBe(409)
+    await publicPage.getByRole('button', { name: 'Enter team' }).click()
+    await expect(publicPage.getByText('Callum Reid & New Entrant are registered as a team for Joint Entry Cup.')).toBeVisible()
+
     await publicPage.goto(`/tournaments/${randomSlug}`)
     await expect(publicPage.getByRole('heading', { name: 'Player sign-up' })).toBeVisible()
-    await expect(publicPage.getByRole('button', { name: 'Enter as a team' })).toHaveCount(0)
+    await expect(publicPage.getByRole('button', { name: 'Enter team' })).toHaveCount(0)
     const team = await publicPage.request.post(`/api/tournaments/${randomSlug}/teams`, {
-      data: { players: [{ display_name: 'Alex Morgan' }, { display_name: 'Beth Davies' }] },
+      data: { players: existingProfiles.slice(0, 2) },
     })
     expect(team.status()).toBe(409)
     expect((await publicPage.request.post(`/api/tournaments/${randomSlug}/entries`, { data: { display_name: 'Solo Entrant' } })).status()).toBe(201)

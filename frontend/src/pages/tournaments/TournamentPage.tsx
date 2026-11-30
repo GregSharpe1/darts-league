@@ -1,14 +1,14 @@
 import { Link, useParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError } from '../../lib/api'
-import { type Tournament, tournamentReturningEntry, useTournament, useTournamentSignup, useTournamentTeamSignup } from '../../lib/tournamentsApi'
+import { type Tournament, tournamentReturningEntry, useTournament, useTournamentSignup } from '../../lib/tournamentsApi'
 import { readError } from '../../lib/utils'
-import { useReturningProfiles } from '../../lib/playerDirectory'
 import { ReturningPlayerSignup } from '../register/ReturningPlayerSignup'
 import { PlayerSignupForm } from '../register/PlayerSignupForm'
 import { TournamentDate } from './TournamentDate'
 import { TournamentBracket } from './TournamentBracket'
 import { TournamentFormat } from './TournamentFormat'
+import { TournamentTeamSignup } from './TournamentTeamSignup'
 import '../register/competitionSignup.css'
 
 export function TournamentPage() {
@@ -19,11 +19,9 @@ export function TournamentPage() {
 function TournamentRegistration({ slug }: { slug: string }) {
   const eventQuery = useTournament(slug)
   const signup = useTournamentSignup(slug)
-  const teamSignup = useTournamentTeamSignup(slug)
   const notFound = eventQuery.error instanceof ApiError && eventQuery.error.status === 404
   const event = notFound ? undefined : eventQuery.data
   const returningEndpoint = tournamentReturningEntry(slug)
-  const profiles = useReturningProfiles(returningEndpoint, Boolean(event?.registration_open && event.pairing === 'manual'))
   const error = eventQuery.error ? <StateNotice tone="error" message={readError(eventQuery.error)} /> : null
 
   if (!event) {
@@ -100,20 +98,7 @@ function TournamentRegistration({ slug }: { slug: string }) {
             ? event.pairing === 'manual' ? 'Team sign-up' : 'Player sign-up'
             : 'Registration closed'}</h2>
           {event.registration_open && event.pairing === 'manual' ? (
-            <>
-              {profiles.isError ? <StateNotice tone="error" message="The previous player list could not be loaded." compact /> : null}
-              <PlayerSignupForm
-                key="team"
-                action="Enter as a team"
-                busy={teamSignup.isPending}
-                error={teamSignup.error}
-                teamProfiles={profiles.data ?? []}
-                onRegisterTeam={async (players) => {
-                  const { preferred_names } = await teamSignup.mutateAsync(players)
-                  return `${preferred_names.join(' & ')} are registered as a team for ${event.name}.`
-                }}
-              />
-            </>
+            <TournamentTeamSignup event={event} />
           ) : event.registration_open ? (
             <ReturningPlayerSignup action="Enter tournament"
               endpoint={returningEndpoint}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/greg/darts-league/backend/internal/league"
+	"github.com/greg/darts-league/backend/internal/playerstats"
 	"github.com/greg/darts-league/backend/internal/tournament"
 )
 
@@ -172,5 +173,51 @@ func TestDoublesTeamPreservesReturningPlayerIdentity(t *testing.T) {
 	var linkedID int64
 	if err := store.pool.QueryRow(ctx, `SELECT identity_id FROM tournament_entries WHERE id = $1`, team[1].ID).Scan(&linkedID); err != nil || linkedID != identityID {
 		t.Fatalf("returning team member has identity %d, want %d: %v", linkedID, identityID, err)
+	}
+}
+
+func TestSavedSignupProfileIsAvailableBeforeCompetitionEntry(t *testing.T) {
+	ctx := context.Background()
+	store := approvalPG(t)
+	profiles := playerstats.Service{League: store, Tournament: store, Identities: store, Now: time.Now}
+	id, err := profiles.CreateSignupProfile(ctx, "  Morgan   Taylor ", " Bullseye ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := profiles.CreateSignupProfile(ctx, "morgan taylor", ""); !errors.Is(err, league.ErrDuplicatePlayerName) {
+		t.Fatalf("duplicate profile creation returned %v", err)
+	}
+
+	for _, competition := range []playerstats.ReturningCompetition{
+		{Kind: "league", Scope: "1"}, {Kind: "tournament", Scope: "doubles-cup"},
+	} {
+		name, nickname, err := profiles.ReturningName(ctx, competition, id)
+		if err != nil || name != "Morgan Taylor" || nickname != "Bullseye" {
+			t.Fatalf("resolve profile for %v: %q, %q, %v", competition, name, nickname, err)
+		}
+	}
+	directory, err := profiles.Directory(ctx)
+	if err != nil || len(directory) != 0 {
+		t.Fatalf("standalone profile appeared in the public results directory: %v, %v", directory, err)
+	}
+
+	service := tournament.Service{Store: store, Now: time.Now}
+	event, err := service.CreateWithPairing(ctx, "Doubles Cup", "2027-03-20", "", tournament.DefaultMatchFormat(), tournament.PairingManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, event.Slug, true); err != nil {
+		t.Fatal(err)
+	}
+	team, err := service.RegisterTeam(ctx, event.Slug, [2]tournament.Entry{
+		{DisplayName: "Morgan Taylor", Nickname: "Bullseye", ReturningIdentityID: id},
+		{DisplayName: "Other Player"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var linkedID int64
+	if err := store.pool.QueryRow(ctx, `SELECT identity_id FROM tournament_entries WHERE id = $1`, team[0].ID).Scan(&linkedID); err != nil || linkedID != id {
+		t.Fatalf("returning entry has identity %d, want %d: %v", linkedID, id, err)
 	}
 }

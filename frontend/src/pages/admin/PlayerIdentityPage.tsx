@@ -8,7 +8,7 @@ import './PlayerIdentityPage.css'
 
 type Entry = {
   identity_id: number
-  kind: 'league' | 'tournament'
+  kind: 'league' | 'tournament' | 'profile'
   entry_id: number
   display_name: string
   nickname: string
@@ -31,7 +31,7 @@ function IdentityEntries({ entries }: { entries: Entry[] }) {
   return <ul className="identity-entry-list">
     {entries.map(entry => <li key={`${entry.kind}-${entry.entry_id}`}>
       <strong>{entryLabel(entry)}</strong>
-      <span>{entry.kind === 'league' ? 'League' : 'Tournament'} / {entry.competition}</span>
+      <span>{entry.kind === 'profile' ? entry.competition : `${entry.kind === 'league' ? 'League' : 'Tournament'} / ${entry.competition}`}</span>
     </li>)}
   </ul>
 }

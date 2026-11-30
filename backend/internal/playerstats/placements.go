@@ -178,6 +178,24 @@ func (s Service) returningProfiles(ctx context.Context, competition ReturningCom
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	seen := make(map[int64]bool, len(profiles))
+	for _, profile := range profiles {
+		seen[profile.IdentityID] = true
+	}
+	for _, entry := range snapshot.Entries {
+		if entry.Kind != "profile" || seen[entry.IdentityID] {
+			continue
+		}
+		seen[entry.IdentityID] = true
+		name := entry.DisplayName
+		if entry.Nickname != "" {
+			name = entry.Nickname
+		}
+		profiles = append(profiles, Profile{
+			IdentityID: entry.IdentityID, Name: name, DisplayName: entry.DisplayName, Competition: entry.Competition,
+			registrationName: entry.DisplayName, registrationNickname: entry.Nickname,
+		})
+	}
 	entered := make(map[int64]bool)
 	names := make(map[string]bool)
 	for _, entry := range snapshot.Entries {
@@ -214,7 +232,7 @@ func (s Service) EligibleReturningProfiles(ctx context.Context, competition Retu
 	return eligible, nil
 }
 
-// ReturningName only accepts identities with a public, previously published entry.
+// ReturningName accepts saved profiles and identities with a previously published entry.
 func (s Service) ReturningName(ctx context.Context, competition ReturningCompetition, identityID int64) (displayName, nickname string, err error) {
 	profiles, entered, names, err := s.returningProfiles(ctx, competition)
 	if err != nil {

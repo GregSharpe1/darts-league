@@ -49,6 +49,7 @@ type IdentityDecision struct {
 type IdentityStore interface {
 	IdentitySnapshot(context.Context) (IdentitySnapshot, error)
 	DecideIdentity(context.Context, IdentityDecision) error
+	CreateSignupProfile(context.Context, string, string) (int64, error)
 }
 
 type IdentitySuggestion struct {
@@ -83,7 +84,9 @@ func (s IdentitySnapshot) groups() map[int64]map[competitionKey]bool {
 		if groups[entry.IdentityID] == nil {
 			groups[entry.IdentityID] = make(map[competitionKey]bool)
 		}
-		groups[entry.IdentityID][competitionKey{entry.Kind, entry.Scope}] = true
+		if entry.Kind != "profile" {
+			groups[entry.IdentityID][competitionKey{entry.Kind, entry.Scope}] = true
+		}
 	}
 	return groups
 }
@@ -189,6 +192,7 @@ func compareID(a, b int64) int {
 type MemoryIdentities struct {
 	Source    func(context.Context) ([]IdentityEntry, error)
 	mu        sync.Mutex
+	profiles  []IdentityEntry
 	linked    map[int64]int64
 	separated map[IdentityPair]bool
 }
@@ -198,6 +202,7 @@ func (m *MemoryIdentities) snapshot(ctx context.Context) (IdentitySnapshot, erro
 	if err != nil {
 		return IdentitySnapshot{}, err
 	}
+	entries = append(entries, m.profiles...)
 	for i, entry := range entries {
 		id := entry.EntryID * 2
 		if entry.Kind == "tournament" {
@@ -215,6 +220,24 @@ func (m *MemoryIdentities) snapshot(ctx context.Context) (IdentitySnapshot, erro
 		}
 	}
 	return IdentitySnapshot{Entries: entries, Separated: m.separated}, nil
+}
+
+func (m *MemoryIdentities) CreateSignupProfile(_ context.Context, displayName, nickname string) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	normalized := league.NormalizeDisplayName(displayName)
+	for _, profile := range m.profiles {
+		if league.NormalizeDisplayName(profile.DisplayName) == normalized {
+			return 0, league.ErrDuplicatePlayerName
+		}
+	}
+	// Keep profile IDs separate from identities derived from league and tournament entry IDs.
+	id := int64(1<<40) + int64(len(m.profiles))
+	m.profiles = append(m.profiles, IdentityEntry{
+		IdentityID: id, EntryID: id, Kind: "profile", Competition: "Player profile",
+		DisplayName: displayName, Nickname: nickname,
+	})
+	return id, nil
 }
 
 func (m *MemoryIdentities) IdentitySnapshot(ctx context.Context) (IdentitySnapshot, error) {
@@ -303,4 +326,23 @@ func (s Service) IdentityEntries(ctx context.Context) ([]IdentityEntry, error) {
 		}
 	}
 	return entries, nil
+}
+
+func (s Service) CreateSignupProfile(ctx context.Context, displayName, nickname string) (int64, error) {
+	if err := league.ValidatePlayerName(displayName, nickname); err != nil {
+		return 0, err
+	}
+	displayName = league.NormalizeWhitespace(displayName)
+	nickname = league.NormalizeWhitespace(nickname)
+	profiles, err := s.Directory(ctx)
+	if err != nil {
+		return 0, err
+	}
+	normalized := league.NormalizeDisplayName(displayName)
+	for _, profile := range profiles {
+		if league.NormalizeDisplayName(profile.registrationName) == normalized {
+			return 0, league.ErrDuplicatePlayerName
+		}
+	}
+	return s.Identities.CreateSignupProfile(ctx, displayName, nickname)
 }
