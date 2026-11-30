@@ -10,7 +10,7 @@ async function setup(status = 201, preferredName = 'Player') {
     : response({ error: { code: 'duplicate_display_name', message: 'Already registered.' } }, status))
   const fallback = createMockFetch({ authenticated: false, seasonStarted: false, seasonName: 'Test' })
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => input === '/api/players/register' ? register() : fallback(input, init))
-  renderApp('/register')
+  renderApp('/register?new=1')
   await waitFor(() => expect(screen.getByLabelText('Display name')).toBeEnabled())
   return register
 }

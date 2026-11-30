@@ -39,7 +39,7 @@ test('32 players in one division: no match pairing appears in more than one week
   test.setTimeout(180_000)
 
   for (const [displayName, nickname] of players) {
-    await page.goto('/register')
+    await page.goto('/register?new=1')
     await expect(page.getByLabel('Display name')).toBeEnabled()
     await page.getByLabel('Display name').fill(displayName)
     await page.getByLabel('Nickname').fill(nickname)
