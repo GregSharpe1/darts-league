@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { StateNotice } from '../../components/StateNotice'
-import { filterPlayerProfiles, type PlayerProfile } from '../../lib/playerDirectory'
+import { sortPlayerProfiles, type PlayerProfile } from '../../lib/playerDirectory'
 import type { TournamentTeamPlayer } from '../../lib/tournamentsApi'
 import { readError } from '../../lib/utils'
 
@@ -125,28 +125,18 @@ function TeamProfilePicker({ label, profiles, identity, otherIdentity, onChange,
   onChange: (identity: string) => void
   disabled: boolean
 }) {
-  const [search, setSearch] = useState('')
   const id = label.toLowerCase()
-  const matches = filterPlayerProfiles(profiles, search).filter(profile => String(profile.identity_id) !== otherIdentity)
+  const availableProfiles = sortPlayerProfiles(profiles.filter(profile => String(profile.identity_id) !== otherIdentity))
   return (
-    <>
-      <div className="field">
-        <label htmlFor={`team-${id}-search`}>Search previous players for {id}</label>
-        <input id={`team-${id}-search`} type="search" value={search} disabled={disabled} onChange={event => {
-          setSearch(event.target.value)
-          onChange('')
-        }} />
-      </div>
-      <div className="field">
-        <label htmlFor={`team-${id}-profile`}>{label} previous profile</label>
-        <select id={`team-${id}-profile`} value={identity} disabled={disabled} onChange={event => onChange(event.target.value)}>
-          <option value="">Enter as a new player</option>
-          {identity && !matches.some(profile => String(profile.identity_id) === identity) ? (
-            <option value={identity} disabled>Profile unavailable. Choose another player.</option>
-          ) : null}
-          {matches.map(profile => <option key={profile.identity_id} value={profile.identity_id}>{profile.name} / {profile.competition}</option>)}
-        </select>
-      </div>
-    </>
+    <div className="field">
+      <label htmlFor={`team-${id}-profile`}>{label} previous profile</label>
+      <select id={`team-${id}-profile`} value={identity} disabled={disabled} onChange={event => onChange(event.target.value)}>
+        <option value="">Enter as a new player</option>
+        {identity && !availableProfiles.some(profile => String(profile.identity_id) === identity) ? (
+          <option value={identity} disabled>Profile unavailable. Choose another player.</option>
+        ) : null}
+        {availableProfiles.map(profile => <option key={profile.identity_id} value={profile.identity_id}>{profile.name} / {profile.competition}</option>)}
+      </select>
+    </div>
   )
 }

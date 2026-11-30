@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError, request } from '../../lib/api'
-import { filterPlayerProfiles, returningProfilesKey, useReturningProfiles } from '../../lib/playerDirectory'
+import { sortPlayerProfiles, returningProfilesKey, useReturningProfiles } from '../../lib/playerDirectory'
 import { readError } from '../../lib/utils'
 
 type ReturningProps = {
@@ -26,7 +26,6 @@ export function ReturningPlayerSignup({ children, ...props }: ReturningProps & {
 }
 
 function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProps) {
-  const [search, setSearch] = useState('')
   const [identity, setIdentity] = useState('')
   const client = useQueryClient()
   const queryKey = returningProfilesKey(endpoint)
@@ -59,24 +58,16 @@ function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProp
     <p>No previous players are available to enter this competition.</p>
   </>
 
-  const profiles = filterPlayerProfiles(directory.data, search)
+  const profiles = sortPlayerProfiles(directory.data)
   return <form className="form-preview" onSubmit={event => { event.preventDefault(); enter.mutate() }}>
     <p>Choose the profile you played under to keep your previous results linked.</p>
-    <div className="field">
-      <label htmlFor="returning-search">Search previous players by first name or nickname</label>
-      <input id="returning-search" type="search" value={search} disabled={enter.isPending} onChange={event => {
-        setSearch(event.target.value)
-        setIdentity('')
-        enter.reset()
-      }} />
-    </div>
     <div className="field">
       <label htmlFor="returning-profile">Previous player profile</label>
       <select id="returning-profile" required value={identity} disabled={enter.isPending} onChange={event => {
         setIdentity(event.target.value)
         enter.reset()
       }}>
-        <option value="">{profiles.length ? 'Choose a player' : 'No matching players'}</option>
+        <option value="">Choose a player</option>
         {profiles.map(profile => <option key={profile.identity_id} value={profile.identity_id}>{profile.name} / {profile.competition}</option>)}
       </select>
     </div>
