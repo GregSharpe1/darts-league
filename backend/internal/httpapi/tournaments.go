@@ -328,6 +328,8 @@ func writeTournamentError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, tournament.ErrInvalidPairingMode), errors.Is(err, tournament.ErrInvalidPair):
 		writeError(w, http.StatusBadRequest, "invalid_tournament_pairing", err.Error())
+	case errors.Is(err, tournament.ErrTeamRegistrationRequired):
+		writeError(w, http.StatusConflict, "team_registration_required", err.Error())
 	case errors.Is(err, tournament.ErrTeamRegistrationUnavailable), errors.Is(err, tournament.ErrPairingUnavailable), errors.Is(err, tournament.ErrDoublesRoster), errors.Is(err, tournament.ErrIncompletePairs):
 		writeError(w, http.StatusConflict, "tournament_pairing_unavailable", err.Error())
 	case errors.Is(err, tournament.ErrInvalidName):

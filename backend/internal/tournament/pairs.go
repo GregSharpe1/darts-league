@@ -19,6 +19,7 @@ const (
 type Pair [2]int64
 
 var (
+	ErrTeamRegistrationRequired    = errors.New("enter both players together to register for this doubles tournament")
 	ErrTeamRegistrationUnavailable = errors.New("joint entry is available for manual doubles tournaments")
 	ErrInvalidPairingMode          = errors.New("choose random or manual pairing for doubles")
 	ErrPairingUnavailable          = errors.New("only manual doubles tournaments allow editing pairs")
@@ -26,6 +27,16 @@ var (
 	ErrDoublesRoster               = errors.New("doubles needs an even number of entrants and at least four")
 	ErrIncompletePairs             = errors.New("assign a partner to every entrant before starting the tournament")
 )
+
+func (e Event) CheckIndividualRegistration() error {
+	if !e.RegistrationOpen {
+		return league.ErrRegistrationClosed
+	}
+	if e.Pairing == PairingManual {
+		return ErrTeamRegistrationRequired
+	}
+	return nil
+}
 
 func (e Event) CheckTeamRegistration() error {
 	if !e.RegistrationOpen || len(e.Bracket) != 0 {

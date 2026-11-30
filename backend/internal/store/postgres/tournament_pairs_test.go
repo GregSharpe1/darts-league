@@ -24,16 +24,20 @@ func TestManualDoublesPairsAndScores(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ids []int64
-	for _, name := range []string{"Alex", "Beth", "Cara", "Dana", "Evan", "Fran", "Grace"} {
-		entry, err := service.Register(ctx, slug, name, "")
+	for _, names := range [][2]string{{"Alex", "Beth"}, {"Cara", "Dana"}, {"Evan", "Fran"}, {"Grace", "Harriet"}} {
+		team, err := service.RegisterTeam(ctx, slug, [2]tournament.Entry{{DisplayName: names[0]}, {DisplayName: names[1]}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, entry.ID)
+		ids = append(ids, team[0].ID, team[1].ID)
 	}
-	first := tournament.Pair{ids[0], ids[1]}
-	if _, err := store.UpdateTournamentPair(ctx, slug, first, false); err != nil {
+	if err := store.DeleteTournamentEntry(ctx, slug, ids[7]); err != nil {
 		t.Fatal(err)
+	}
+	for _, pair := range []tournament.Pair{{ids[2], ids[3]}, {ids[4], ids[5]}} {
+		if _, err := store.UpdateTournamentPair(ctx, slug, pair, true); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, invalid := range []tournament.Pair{{ids[0], ids[2]}, {ids[2], ids[2]}, {ids[2], -1}} {
 		if _, err := store.UpdateTournamentPair(ctx, slug, invalid, false); !errors.Is(err, tournament.ErrInvalidPair) {
@@ -109,6 +113,9 @@ func TestTeamSignupIsAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := service.Register(ctx, event.Slug, "Alex Morgan", ""); !errors.Is(err, tournament.ErrTeamRegistrationRequired) {
+		t.Fatalf("individual registration in manual doubles returned %v", err)
+	}
 	duplicate := [2]tournament.Entry{{DisplayName: "Alex Morgan"}, {DisplayName: " alex  morgan "}}
 	if _, err := service.RegisterTeam(ctx, event.Slug, duplicate); !errors.Is(err, league.ErrDuplicatePlayerName) {
 		t.Fatalf("duplicate team registration returned %v", err)

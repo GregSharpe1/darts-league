@@ -139,8 +139,8 @@ func (s *MemoryStore) CreateTournamentEntry(_ context.Context, slug string, entr
 	if !exists {
 		return Entry{}, ErrNotFound
 	}
-	if !event.RegistrationOpen {
-		return Entry{}, league.ErrRegistrationClosed
+	if err := event.CheckIndividualRegistration(); err != nil {
+		return Entry{}, err
 	}
 	if duplicateEntry(s.entries[slug], entry) {
 		return Entry{}, league.ErrDuplicatePlayerName

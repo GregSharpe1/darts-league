@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError } from '../../lib/api'
@@ -20,7 +19,6 @@ function TournamentRegistration({ slug }: { slug: string }) {
   const eventQuery = useTournament(slug)
   const signup = useTournamentSignup(slug)
   const teamSignup = useTournamentTeamSignup(slug)
-  const [signupType, setSignupType] = useState('individual')
   const notFound = eventQuery.error instanceof ApiError && eventQuery.error.status === 404
   const event = notFound ? undefined : eventQuery.data
   const error = eventQuery.error ? <StateNotice tone="error" message={readError(eventQuery.error)} /> : null
@@ -95,20 +93,10 @@ function TournamentRegistration({ slug }: { slug: string }) {
 
         <section className="competition-entry" aria-labelledby="competition-entry-title">
           {event.registration_open ? <p className="competition-entry-status">Registration open</p> : null}
-          <h2 id="competition-entry-title">{event.registration_open ? 'Player sign-up' : 'Registration closed'}</h2>
+          <h2 id="competition-entry-title">{event.registration_open
+            ? event.pairing === 'manual' ? 'Team sign-up' : 'Player sign-up'
+            : 'Registration closed'}</h2>
           {event.registration_open && event.pairing === 'manual' ? (
-            <div className="field">
-              <label htmlFor="tournament-signup-type">Entry type</label>
-              <select id="tournament-signup-type" value={signupType} disabled={signup.isPending || teamSignup.isPending} onChange={change => {
-                teamSignup.reset()
-                setSignupType(change.target.value)
-              }}>
-                <option value="individual">Individual</option>
-                <option value="team">Doubles team</option>
-              </select>
-            </div>
-          ) : null}
-          {event.registration_open && event.pairing === 'manual' && signupType === 'team' ? (
             <PlayerSignupForm
               key="team"
               action="Enter as a team"
@@ -145,7 +133,7 @@ function TournamentRules({ event }: { event: Tournament }) {
       <ul className="tournament-rules-list">
         <li>This is a single-elimination knockout. The winner advances and the loser is eliminated. A bye advances a {event.pairing ? 'team' : 'player'} automatically.</li>
         <li>Each match is {event.game_variant}, first to {event.legs_to_win} {event.legs_to_win === 1 ? 'leg' : 'legs'}.</li>
-        {event.pairing ? <li>{event.pairing === 'random' ? 'Partners are drawn at random when the bracket is published.' : 'Sign up together to enter as a team, or enter individually and the organiser will assign your partner.'} Teams stay together throughout the tournament.</li> : null}
+        {event.pairing ? <li>{event.pairing === 'random' ? 'Enter individually. Partners are drawn at random when the bracket is published.' : 'Enter with your doubles partner in one sign-up.'} Teams stay together throughout the tournament.</li> : null}
         {event.ends_on ? (
           <li>Finish your matches by the end of <TournamentDate date={event.ends_on} /> (UK time).{event.pairing ? '' : ' The organiser arranges Autodarts simulations for the remaining matches, with a bot representing each player.'}</li>
         ) : null}

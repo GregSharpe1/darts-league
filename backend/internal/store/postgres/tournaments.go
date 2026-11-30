@@ -154,16 +154,12 @@ func (s *Store) CreateTournamentEntry(ctx context.Context, slug string, entry to
 	defer tx.Rollback(ctx)
 
 	// Keep the registration check and entry insert ordered with admin open/close updates.
-	var open bool
-	err = tx.QueryRow(ctx, `SELECT registration_open FROM tournaments WHERE slug = $1 FOR UPDATE`, slug).Scan(&open)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return tournament.Entry{}, tournament.ErrNotFound
-	}
+	event, err := lockTournament(ctx, tx, slug)
 	if err != nil {
 		return tournament.Entry{}, err
 	}
-	if !open {
-		return tournament.Entry{}, league.ErrRegistrationClosed
+	if err := event.CheckIndividualRegistration(); err != nil {
+		return tournament.Entry{}, err
 	}
 
 	created, err := insertTournamentEntry(ctx, tx, slug, entry)

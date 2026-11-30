@@ -880,7 +880,11 @@ test('two public entrants can register together in a manual doubles tournament',
   const publicPage = await browser.newPage({ baseURL: page.url() })
   try {
     await publicPage.goto(`/tournaments/${slug}`)
-    await publicPage.getByLabel('Entry type').selectOption('team')
+    await expect(publicPage.getByRole('heading', { name: 'Team sign-up' })).toBeVisible()
+    await expect(publicPage.getByLabel('Entry type')).toHaveCount(0)
+    const individual = await publicPage.request.post(`/api/tournaments/${slug}/entries`, { data: { display_name: 'Solo Entrant' } })
+    expect(individual.status()).toBe(409)
+    expect((await individual.json()).error.code).toBe('team_registration_required')
     await publicPage.getByLabel('Display name', { exact: true }).fill('Alex Morgan')
     await publicPage.getByLabel('Partner display name').fill('Beth Davies')
     await publicPage.getByLabel('Partner nickname').fill('Bullseye')
@@ -892,6 +896,20 @@ test('two public entrants can register together in a manual doubles tournament',
     await expect(page.getByRole('heading', { name: 'Entrants (2)' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Unpair Alex Morgan and Beth Davies' })).toBeVisible()
     await expect(page.getByText('0 of 2 entrants still need a partner.')).toBeVisible()
+
+    const randomSlug = 'random-entry-cup'
+    expect((await page.request.post('/api/admin/tournaments', {
+      data: { name: 'Random Entry Cup', starts_on: '2027-03-20', pairing: 'random' },
+    })).status()).toBe(201)
+    expect((await page.request.put(`/api/admin/tournaments/${randomSlug}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+    await publicPage.goto(`/tournaments/${randomSlug}`)
+    await expect(publicPage.getByRole('heading', { name: 'Player sign-up' })).toBeVisible()
+    await expect(publicPage.getByRole('button', { name: 'Enter as a team' })).toHaveCount(0)
+    const team = await publicPage.request.post(`/api/tournaments/${randomSlug}/teams`, {
+      data: { players: [{ display_name: 'Alex Morgan' }, { display_name: 'Beth Davies' }] },
+    })
+    expect(team.status()).toBe(409)
+    expect((await publicPage.request.post(`/api/tournaments/${randomSlug}/entries`, { data: { display_name: 'Solo Entrant' } })).status()).toBe(201)
   } finally {
     await publicPage.close()
   }
