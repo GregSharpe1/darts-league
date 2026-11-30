@@ -46,10 +46,11 @@ type LeagueSeasonLink struct {
 }
 
 type Placements struct {
-	Name          string             `json:"name"`
-	League        *Placement         `json:"league"`
-	Tournament    *Placement         `json:"tournament"`
-	LeagueSeasons []LeagueSeasonLink `json:"league_seasons"`
+	Name              string                `json:"name"`
+	League            *Placement            `json:"league"`
+	Tournament        *Placement            `json:"tournament"`
+	TournamentFormats map[string]*Placement `json:"tournament_formats,omitempty"`
+	LeagueSeasons     []LeagueSeasonLink    `json:"league_seasons"`
 }
 
 type publishedEvent struct {
@@ -301,7 +302,7 @@ func (s Service) best(ctx context.Context, entry entryKey, name string, events [
 	if identityID == 0 {
 		return Placements{}, league.ErrPlayerNotFound
 	}
-	best := Placements{Name: name, LeagueSeasons: []LeagueSeasonLink{}}
+	best := Placements{Name: name, LeagueSeasons: []LeagueSeasonLink{}, TournamentFormats: make(map[string]*Placement)}
 	if err := s.addLeaguePlacements(ctx, index, identityID, &best); err != nil {
 		return Placements{}, err
 	}
@@ -317,9 +318,23 @@ func (s Service) best(ctx context.Context, entry entryKey, name string, events [
 					break
 				}
 			}
+			format := "singles"
+			if event.Pairing != "" {
+				format = "doubles"
+			}
+			// A published entry establishes participation before a finish is recorded.
+			current := best.TournamentFormats[format]
+			best.TournamentFormats[format] = current
 			position, tied := tournamentFinish(event.Bracket, bracketID)
-			if position > 0 && (best.Tournament == nil || position < best.Tournament.Position) {
-				best.Tournament = &Placement{Position: position, Competition: event.Name, TournamentSlug: event.Slug, Tied: tied}
+			if position == 0 {
+				continue
+			}
+			placement := &Placement{Position: position, Competition: event.Name, TournamentSlug: event.Slug, Tied: tied}
+			if current == nil || position < current.Position {
+				best.TournamentFormats[format] = placement
+			}
+			if best.Tournament == nil || position < best.Tournament.Position {
+				best.Tournament = placement
 			}
 		}
 	}

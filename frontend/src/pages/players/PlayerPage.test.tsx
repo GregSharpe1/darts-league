@@ -23,9 +23,9 @@ const placements = {
   ],
 }
 
-function mockPlayerFetch(fetchStatistics: typeof fetch) {
+function mockPlayerFetch(fetchStatistics: typeof fetch, playerPlacements: unknown = placements) {
   vi.stubGlobal('fetch', (url: string, options: RequestInit) => url.endsWith('/placements')
-    ? Promise.resolve(Response.json(placements))
+    ? Promise.resolve(Response.json(playerPlacements))
     : fetchStatistics(url, options))
 }
 
@@ -52,6 +52,21 @@ it('renders partial metrics with known zero and scoped history links', async () 
   const seasons = within(screen.getByRole('navigation', { name: 'League seasons' }))
   expect(seasons.getByRole('link', { name: 'Winter League' })).toHaveAttribute('aria-current', 'page')
   expect(seasons.getByRole('link', { name: 'Autumn League' })).toHaveAttribute('href', '/seasons/1/players/4')
+})
+
+it('renders league, singles and doubles placements separately', async () => {
+  mockPlayerFetch(vi.fn(() => Promise.resolve(Response.json(fixture))), {
+    ...placements,
+    tournament_formats: {
+      singles: placements.tournament,
+      doubles: { position: 1, competition: 'Doubles Cup', tournament_slug: 'doubles-cup' },
+    },
+  })
+  show()
+  const best = within(await screen.findByRole('region', { name: 'Best placements' }))
+  expect(best.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['League', 'Singles', 'Doubles'])
+  expect(best.getByRole('link', { name: 'City Cup' })).toHaveAttribute('href', '/tournaments/city-cup')
+  expect(best.getByRole('link', { name: 'Doubles Cup' })).toHaveAttribute('href', '/tournaments/doubles-cup')
 })
 
 it('filters recorded entry types without plotting unverified automatic positions', async () => {
