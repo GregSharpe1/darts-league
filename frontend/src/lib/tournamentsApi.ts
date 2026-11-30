@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, request } from './api'
+import { returningProfilesKey } from './playerDirectory'
 
 export type TournamentMatchFormat = {
   game_variant: string
@@ -73,21 +74,28 @@ export function useTournamentSignup(slug: string) {
   })
 }
 
+export type TournamentTeamPlayer = { display_name: string; nickname: string } | { identity_id: number }
+export const tournamentReturningEntry = (slug: string) => `${publicPath(slug)}/returning-entry`
+
 export function useTournamentTeamSignup(slug: string) {
   const client = useQueryClient()
+  const profilesKey = returningProfilesKey(tournamentReturningEntry(slug))
   return useMutation({
-    mutationFn: (players: [{ display_name: string; nickname: string }, { display_name: string; nickname: string }]) =>
+    mutationFn: (players: [TournamentTeamPlayer, TournamentTeamPlayer]) =>
       request<{ preferred_names: [string, string] }>(`${publicPath(slug)}/teams`, {
         method: 'POST',
         body: JSON.stringify({ players }),
       }),
     onError: async (error) => {
-      if (error instanceof ApiError && (error.code === 'registration_closed' || error.code === 'tournament_not_found')) {
+      if (!(error instanceof ApiError)) return
+      if (error.code === 'registration_closed' || error.code === 'tournament_not_found') {
         await client.invalidateQueries({ queryKey: eventKey(slug) })
       }
+      if (error.status === 409) await client.invalidateQueries({ queryKey: profilesKey })
     },
     onSuccess: async () => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: profilesKey }),
         client.invalidateQueries({ queryKey: entryKey(slug) }),
         client.invalidateQueries({ queryKey: adminKey, exact: true }),
       ])

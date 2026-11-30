@@ -84,6 +84,11 @@ func (s Service) publishedEvents(ctx context.Context) ([]publishedEvent, error) 
 				publishedIDs[slot.EntryID] = !slot.Bye
 			}
 		}
+		for _, pair := range event.Pairs {
+			if publishedIDs[pair[0]] {
+				publishedIDs[pair[1]] = true
+			}
+		}
 		entries = slices.DeleteFunc(entries, func(entry tournament.Entry) bool { return !publishedIDs[entry.ID] })
 		published = append(published, publishedEvent{Event: event, entries: entries})
 	}
@@ -287,7 +292,14 @@ func (s Service) best(ctx context.Context, entry entryKey, name string, events [
 			if index[entryKey{"tournament", entry.ID}] != identityID {
 				continue
 			}
-			position, tied := tournamentFinish(event.Bracket, entry.ID)
+			bracketID := entry.ID
+			for _, pair := range event.Pairs {
+				if pair[1] == entry.ID {
+					bracketID = pair[0]
+					break
+				}
+			}
+			position, tied := tournamentFinish(event.Bracket, bracketID)
 			if position > 0 && (best.Tournament == nil || position < best.Tournament.Position) {
 				best.Tournament = &Placement{Position: position, Competition: event.Name, TournamentSlug: event.Slug, Tied: tied}
 			}

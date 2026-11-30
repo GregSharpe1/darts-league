@@ -872,6 +872,22 @@ test('two public entrants can register together in a manual doubles tournament',
   await page.getByRole('button', { name: /unlock admin tools/i }).click()
   await expect(page.getByRole('heading', { name: /league settings/i })).toBeVisible()
 
+  const previousSlug = 'previous-doubles-cup'
+  const previousAdmin = `/api/admin/tournaments/${previousSlug}`
+  const previousPublic = `/api/tournaments/${previousSlug}`
+  expect((await page.request.post('/api/admin/tournaments', {
+    data: { name: 'Previous Doubles Cup', starts_on: '2027-03-06', pairing: 'manual' },
+  })).status()).toBe(201)
+  expect((await page.request.put(`${previousAdmin}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+  for (const players of [
+    [{ display_name: 'Alex Morgan' }, { display_name: 'Beth Davies', nickname: 'Bullseye' }],
+    [{ display_name: 'Callum Reid' }, { display_name: 'Dana Ellis' }],
+  ]) {
+    expect((await page.request.post(`${previousPublic}/teams`, { data: { players } })).status()).toBe(201)
+  }
+  expect((await page.request.put(`${previousAdmin}/registration`, { data: { registration_open: false } })).ok()).toBe(true)
+  expect((await page.request.post(`${previousAdmin}/start`)).ok()).toBe(true)
+
   expect((await page.request.post('/api/admin/tournaments', {
     data: { name: 'Joint Entry Cup', starts_on: '2027-03-20', pairing: 'manual' },
   })).status()).toBe(201)
@@ -885,9 +901,12 @@ test('two public entrants can register together in a manual doubles tournament',
     const individual = await publicPage.request.post(`/api/tournaments/${slug}/entries`, { data: { display_name: 'Solo Entrant' } })
     expect(individual.status()).toBe(409)
     expect((await individual.json()).error.code).toBe('team_registration_required')
-    await publicPage.getByLabel('Display name', { exact: true }).fill('Alex Morgan')
-    await publicPage.getByLabel('Partner display name').fill('Beth Davies')
-    await publicPage.getByLabel('Partner nickname').fill('Bullseye')
+    await publicPage.getByLabel('Search previous players for player').fill('Alex')
+    await publicPage.getByLabel('Player previous profile').selectOption({ label: 'Alex Morgan / Previous Doubles Cup' })
+    await expect(publicPage.getByLabel('Partner previous profile').getByRole('option', { name: 'Alex Morgan / Previous Doubles Cup' })).toHaveCount(0)
+    await publicPage.getByLabel('Search previous players for partner').fill('Bullseye')
+    await publicPage.getByLabel('Partner previous profile').selectOption({ label: 'Bullseye / Previous Doubles Cup' })
+    await expect(publicPage.getByLabel('Partner display name')).toHaveCount(0)
     await captureScreenshot(publicPage, 'doubles-team-signup.png')
     await publicPage.getByRole('button', { name: 'Enter as a team' }).click()
     await expect(publicPage.getByText('Alex Morgan & Bullseye are registered as a team for Joint Entry Cup.')).toBeVisible()
@@ -896,6 +915,12 @@ test('two public entrants can register together in a manual doubles tournament',
     await expect(page.getByRole('heading', { name: 'Entrants (2)' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Unpair Alex Morgan and Beth Davies' })).toBeVisible()
     await expect(page.getByText('0 of 2 entrants still need a partner.')).toBeVisible()
+
+    await publicPage.getByLabel('Search previous players for player').fill('Callum')
+    await publicPage.getByLabel('Player previous profile').selectOption({ label: 'Callum Reid / Previous Doubles Cup' })
+    await publicPage.getByLabel('Partner display name').fill('New Entrant')
+    await publicPage.getByRole('button', { name: 'Enter as a team' }).click()
+    await expect(publicPage.getByText('Callum Reid & New Entrant are registered as a team for Joint Entry Cup.')).toBeVisible()
 
     const randomSlug = 'random-entry-cup'
     expect((await page.request.post('/api/admin/tournaments', {

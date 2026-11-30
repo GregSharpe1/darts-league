@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { StateNotice } from '../../components/StateNotice'
 import { ApiError, request } from '../../lib/api'
-import { filterPlayerProfiles } from '../../lib/playerDirectory'
-import type { PlayerProfile } from '../../lib/playerDirectory'
+import { filterPlayerProfiles, returningProfilesKey, useReturningProfiles } from '../../lib/playerDirectory'
 import { readError } from '../../lib/utils'
 
 type ReturningProps = {
@@ -30,11 +29,8 @@ function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProp
   const [search, setSearch] = useState('')
   const [identity, setIdentity] = useState('')
   const client = useQueryClient()
-  const queryKey = ['eligible-returning-players', endpoint]
-  const directory = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => request<PlayerProfile[]>(endpoint, { signal, cache: 'no-store' }),
-  })
+  const queryKey = returningProfilesKey(endpoint)
+  const directory = useReturningProfiles(endpoint)
   const enter = useMutation({
     mutationFn: () => request<{ preferred_name: string }>(endpoint, {
       method: 'POST', body: JSON.stringify({ identity_id: Number(identity) }),

@@ -25,6 +25,16 @@ export function usePlayerDirectory() {
   })
 }
 
+export const returningProfilesKey = (endpoint: string) => ['eligible-returning-players', endpoint]
+
+export function useReturningProfiles(endpoint: string, enabled = true) {
+  return useQuery({
+    queryKey: returningProfilesKey(endpoint),
+    queryFn: ({ signal }) => request<PlayerProfile[]>(endpoint, { signal, cache: 'no-store' }),
+    enabled,
+  })
+}
+
 function normalizeName(name: string) {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-GB')
 }

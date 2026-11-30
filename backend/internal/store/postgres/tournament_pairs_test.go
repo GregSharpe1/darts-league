@@ -134,3 +134,43 @@ func TestTeamSignupIsAtomic(t *testing.T) {
 		t.Fatalf("joint entry did not persist the pair: %v, %v", current.Pairs, err)
 	}
 }
+
+func TestDoublesTeamPreservesReturningPlayerIdentity(t *testing.T) {
+	ctx := context.Background()
+	store := approvalPG(t)
+	service := tournament.Service{Store: store, Now: time.Now}
+	previous, err := service.Create(ctx, "Previous Cup", "2027-03-06", "", tournament.DefaultMatchFormat())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, previous.Slug, true); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := service.Register(ctx, previous.Slug, "Alex Morgan", "Bullseye")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var identityID int64
+	if err := store.pool.QueryRow(ctx, `SELECT identity_id FROM tournament_entries WHERE id = $1`, entry.ID).Scan(&identityID); err != nil {
+		t.Fatal(err)
+	}
+	target, err := service.CreateWithPairing(ctx, "Doubles Cup", "2027-03-20", "", tournament.DefaultMatchFormat(), tournament.PairingManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, target.Slug, true); err != nil {
+		t.Fatal(err)
+	}
+
+	returning := tournament.Entry{DisplayName: entry.DisplayName, Nickname: entry.Nickname, ReturningIdentityID: identityID}
+	team, err := service.RegisterTeam(ctx, target.Slug, [2]tournament.Entry{{
+		DisplayName: "New Player",
+	}, returning})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var linkedID int64
+	if err := store.pool.QueryRow(ctx, `SELECT identity_id FROM tournament_entries WHERE id = $1`, team[1].ID).Scan(&linkedID); err != nil || linkedID != identityID {
+		t.Fatalf("returning team member has identity %d, want %d: %v", linkedID, identityID, err)
+	}
+}

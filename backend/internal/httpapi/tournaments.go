@@ -8,11 +8,13 @@ import (
 	"strconv"
 
 	"github.com/greg/darts-league/backend/internal/league"
+	"github.com/greg/darts-league/backend/internal/playerstats"
 	"github.com/greg/darts-league/backend/internal/tournament"
 )
 
 type TournamentHandler struct {
-	Service tournament.Service
+	Service  tournament.Service
+	Profiles playerstats.Service
 }
 
 func (h TournamentHandler) RegisterRoutes(mux *http.ServeMux, requireAdmin func(http.HandlerFunc) http.HandlerFunc) {
@@ -112,7 +114,10 @@ func (h TournamentHandler) register(w http.ResponseWriter, r *http.Request) {
 
 func (h TournamentHandler) registerTeam(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Players []registerPlayerRequest `json:"players"`
+		Players []struct {
+			registerPlayerRequest
+			IdentityID *int64 `json:"identity_id"`
+		} `json:"players"`
 	}
 	if !readTournamentJSON(w, r, &req) {
 		return
@@ -121,12 +126,30 @@ func (h TournamentHandler) registerTeam(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "invalid_team_size", "A doubles team needs exactly two players.")
 		return
 	}
+	slug := r.PathValue("slug")
+	competition := playerstats.ReturningCompetition{Kind: "tournament", Scope: slug}
 	var roster [2]tournament.Entry
 	for i, player := range req.Players {
-		roster[i] = tournament.Entry{DisplayName: player.DisplayName, Nickname: player.Nickname}
+		if player.IdentityID == nil {
+			roster[i] = tournament.Entry{DisplayName: player.DisplayName, Nickname: player.Nickname}
+			continue
+		}
+		if player.DisplayName != "" || player.Nickname != "" {
+			writeError(w, http.StatusBadRequest, "invalid_team_player", "Choose a previous profile or enter a new player's details.")
+			return
+		}
+		displayName, nickname, ok := resolveReturningProfile(w, r, h.Profiles, competition, *player.IdentityID)
+		if !ok {
+			return
+		}
+		roster[i] = tournament.Entry{DisplayName: displayName, Nickname: nickname, ReturningIdentityID: *player.IdentityID}
 	}
-	team, err := h.Service.RegisterTeam(r.Context(), r.PathValue("slug"), roster)
+	team, err := h.Service.RegisterTeam(r.Context(), slug, roster)
 	if err != nil {
+		if errors.Is(err, playerstats.ErrIdentityNotFound) {
+			writeReturningError(w, err)
+			return
+		}
 		writeTournamentError(w, err)
 		return
 	}

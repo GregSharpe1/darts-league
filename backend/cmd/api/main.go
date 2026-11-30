@@ -51,7 +51,6 @@ func main() {
 	versionHandler := httpapi.NewVersionHandler(cfg.Version)
 	authHandler.RegisterRoutes(mux)
 	registrationHandler.RegisterRoutes(mux, authHandler.RequireAdmin)
-	httpapi.TournamentHandler{Service: tournamentService}.RegisterRoutes(mux, authHandler.RequireAdmin)
 	seasonHandler.RegisterRoutes(mux, authHandler.RequireAdmin)
 	resultHandler.RegisterRoutes(mux, authHandler.RequireAdmin)
 	pendingResultHandler.RegisterRoutes(mux, authHandler.RequireAdmin)
@@ -63,6 +62,7 @@ func main() {
 	} else {
 		playerProfiles.Identities = &playerstats.MemoryIdentities{Source: playerProfiles.IdentityEntries}
 	}
+	httpapi.TournamentHandler{Service: tournamentService, Profiles: playerProfiles}.RegisterRoutes(mux, authHandler.RequireAdmin)
 	httpapi.PlayerDirectoryHandler{Service: playerProfiles}.RegisterRoutes(mux)
 	httpapi.ReturningRegistrationHandler{Profiles: playerProfiles, Registration: registrationService, Tournament: tournamentService}.RegisterRoutes(mux)
 	httpapi.PlayerIdentityHandler{Store: playerProfiles.Identities}.RegisterRoutes(mux, authHandler.RequireAdmin)
