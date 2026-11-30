@@ -17,12 +17,12 @@ type ReturningProps = {
 export function ReturningPlayerSignup({ children, ...props }: ReturningProps & { children: ReactNode }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  return params.get('returning') === '1' ? <>
-    <ReturningPlayerForm key={props.endpoint} {...props} />
-    <p className="competition-signup-alternate"><Link className="text-link" to={pathname}>Sign up as a new player</Link></p>
-  </> : <>
-    <p className="competition-signup-alternate"><Link className="text-link" to="?returning=1">Returning player? Select your profile</Link></p>
+  return params.get('new') === '1' ? <>
     {children}
+    <p className="competition-signup-alternate"><Link className="text-link" to={pathname}>Returning player? Select your profile</Link></p>
+  </> : <>
+    <ReturningPlayerForm key={props.endpoint} {...props} />
+    <p className="competition-signup-alternate"><Link className="text-link" to="?new=1">Sign up as a new player</Link></p>
   </>
 }
 
