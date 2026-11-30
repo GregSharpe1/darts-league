@@ -862,3 +862,37 @@ test('an admin can confirm deletion of an open tournament and its entries', asyn
   await page.goto(publicPath)
   await expect(page.getByText('Tournament was not found.')).toBeVisible()
 })
+
+test('two public entrants can register together in a manual doubles tournament', async ({ page, browser }) => {
+  const slug = 'joint-entry-cup'
+  const adminPath = `/api/admin/tournaments/${slug}`
+  await page.goto('/admin')
+  await page.getByLabel('Username').fill('admin')
+  await page.getByLabel('Password').fill('change-me')
+  await page.getByRole('button', { name: /unlock admin tools/i }).click()
+  await expect(page.getByRole('heading', { name: /league settings/i })).toBeVisible()
+
+  expect((await page.request.post('/api/admin/tournaments', {
+    data: { name: 'Joint Entry Cup', starts_on: '2027-03-20', pairing: 'manual' },
+  })).status()).toBe(201)
+  expect((await page.request.put(`${adminPath}/registration`, { data: { registration_open: true } })).ok()).toBe(true)
+
+  const publicPage = await browser.newPage({ baseURL: page.url() })
+  try {
+    await publicPage.goto(`/tournaments/${slug}`)
+    await publicPage.getByLabel('Entry type').selectOption('team')
+    await publicPage.getByLabel('Display name', { exact: true }).fill('Alex Morgan')
+    await publicPage.getByLabel('Partner display name').fill('Beth Davies')
+    await publicPage.getByLabel('Partner nickname').fill('Bullseye')
+    await captureScreenshot(publicPage, 'doubles-team-signup.png')
+    await publicPage.getByRole('button', { name: 'Enter as a team' }).click()
+    await expect(publicPage.getByText('Alex Morgan & Bullseye are registered as a team for Joint Entry Cup.')).toBeVisible()
+
+    await page.goto(`/admin/tournaments/${slug}`)
+    await expect(page.getByRole('heading', { name: 'Entrants (2)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unpair Alex Morgan and Beth Davies' })).toBeVisible()
+    await expect(page.getByText('0 of 2 entrants still need a partner.')).toBeVisible()
+  } finally {
+    await publicPage.close()
+  }
+})

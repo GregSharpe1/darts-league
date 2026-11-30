@@ -74,6 +74,7 @@ type Store interface {
 	UpdateTournamentEndDate(context.Context, string, string) (Event, error)
 	UpdateTournamentPair(context.Context, string, Pair, bool) (Event, error)
 	StartTournament(context.Context, string) (Event, error)
+	CreateTournamentTeam(context.Context, string, [2]Entry) ([2]Entry, error)
 	CreateTournamentEntry(context.Context, string, Entry) (Entry, error)
 	ListTournamentEntries(context.Context, string) ([]Entry, error)
 	DeleteTournamentEntry(context.Context, string, int64) error
@@ -180,6 +181,35 @@ func (s Service) Register(ctx context.Context, slug, displayName, nickname strin
 }
 
 func (s Service) RegisterEntry(ctx context.Context, slug string, entry Entry) (Entry, error) {
+	entry, err := s.prepareEntry(entry)
+	if err != nil {
+		return Entry{}, err
+	}
+	created, err := s.Store.CreateTournamentEntry(ctx, slug, entry)
+	if err != nil {
+		return Entry{}, err
+	}
+	s.notifyRegistration(ctx, slug, created)
+	return created, nil
+}
+
+func (s Service) RegisterTeam(ctx context.Context, slug string, roster [2]Entry) ([2]Entry, error) {
+	for i, player := range roster {
+		entry, err := s.prepareEntry(player)
+		if err != nil {
+			return [2]Entry{}, err
+		}
+		roster[i] = entry
+	}
+	created, err := s.Store.CreateTournamentTeam(ctx, slug, roster)
+	if err != nil {
+		return [2]Entry{}, err
+	}
+	s.notifyRegistration(ctx, slug, created[:]...)
+	return created, nil
+}
+
+func (s Service) prepareEntry(entry Entry) (Entry, error) {
 	if err := league.ValidatePlayerName(entry.DisplayName, entry.Nickname); err != nil {
 		return Entry{}, err
 	}
@@ -187,16 +217,17 @@ func (s Service) RegisterEntry(ctx context.Context, slug string, entry Entry) (E
 	entry.DisplayName = league.NormalizeWhitespace(entry.DisplayName)
 	entry.Nickname = league.NormalizeWhitespace(entry.Nickname)
 	entry.RegisteredAt = s.Now().UTC()
-	created, err := s.Store.CreateTournamentEntry(ctx, slug, entry)
-	if err != nil {
-		return Entry{}, err
-	}
+	return entry, nil
+}
+
+func (s Service) notifyRegistration(ctx context.Context, slug string, entries ...Entry) {
 	if s.Notifier != nil {
 		tournamentName := slug
 		if event, err := s.Store.GetTournament(ctx, slug); err == nil {
 			tournamentName = event.Name
 		}
-		s.Notifier.NotifyTournamentRegistered(ctx, tournamentName, created)
+		for _, entry := range entries {
+			s.Notifier.NotifyTournamentRegistered(ctx, tournamentName, entry)
+		}
 	}
-	return created, nil
 }

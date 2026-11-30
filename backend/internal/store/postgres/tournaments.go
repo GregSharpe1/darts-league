@@ -166,6 +166,44 @@ func (s *Store) CreateTournamentEntry(ctx context.Context, slug string, entry to
 		return tournament.Entry{}, league.ErrRegistrationClosed
 	}
 
+	created, err := insertTournamentEntry(ctx, tx, slug, entry)
+	if err != nil {
+		return tournament.Entry{}, err
+	}
+	return created, tx.Commit(ctx)
+}
+
+func (s *Store) CreateTournamentTeam(ctx context.Context, slug string, entries [2]tournament.Entry) ([2]tournament.Entry, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return [2]tournament.Entry{}, err
+	}
+	defer tx.Rollback(ctx)
+	event, err := lockTournament(ctx, tx, slug)
+	if err != nil {
+		return [2]tournament.Entry{}, err
+	}
+	if err := event.CheckTeamRegistration(); err != nil {
+		return [2]tournament.Entry{}, err
+	}
+	var created [2]tournament.Entry
+	for i, entry := range entries {
+		created[i], err = insertTournamentEntry(ctx, tx, slug, entry)
+		if err != nil {
+			return [2]tournament.Entry{}, err
+		}
+	}
+	event.Pairs = append(event.Pairs, tournament.Pair{created[0].ID, created[1].ID})
+	if _, err := tx.Exec(ctx, `UPDATE tournaments SET pairs = $2 WHERE slug = $1`, slug, event.Pairs); err != nil {
+		return [2]tournament.Entry{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return [2]tournament.Entry{}, err
+	}
+	return created, nil
+}
+
+func insertTournamentEntry(ctx context.Context, tx pgx.Tx, slug string, entry tournament.Entry) (tournament.Entry, error) {
 	if entry.ReturningIdentityID > 0 {
 		if err := verifyReturningIdentity(ctx, tx, entry.ReturningIdentityID, 0, slug); err != nil {
 			return tournament.Entry{}, err
@@ -179,13 +217,7 @@ func (s *Store) CreateTournamentEntry(ctx context.Context, slug string, entry to
 	if errors.Is(err, pgx.ErrNoRows) {
 		return tournament.Entry{}, league.ErrDuplicatePlayerName
 	}
-	if err != nil {
-		return tournament.Entry{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return tournament.Entry{}, err
-	}
-	return created, nil
+	return created, err
 }
 
 func (s *Store) ListTournamentEntries(ctx context.Context, slug string) ([]tournament.Entry, error) {

@@ -73,6 +73,28 @@ export function useTournamentSignup(slug: string) {
   })
 }
 
+export function useTournamentTeamSignup(slug: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (players: [{ display_name: string; nickname: string }, { display_name: string; nickname: string }]) =>
+      request<{ preferred_names: [string, string] }>(`${publicPath(slug)}/teams`, {
+        method: 'POST',
+        body: JSON.stringify({ players }),
+      }),
+    onError: async (error) => {
+      if (error instanceof ApiError && (error.code === 'registration_closed' || error.code === 'tournament_not_found')) {
+        await client.invalidateQueries({ queryKey: eventKey(slug) })
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: entryKey(slug) }),
+        client.invalidateQueries({ queryKey: adminKey, exact: true }),
+      ])
+    },
+  })
+}
+
 export function useAdminTournaments() {
   return useQuery({
     queryKey: adminKey,

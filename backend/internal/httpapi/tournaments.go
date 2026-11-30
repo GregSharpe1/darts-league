@@ -19,6 +19,7 @@ func (h TournamentHandler) RegisterRoutes(mux *http.ServeMux, requireAdmin func(
 	mux.HandleFunc("GET /api/tournaments", h.listPublicTournaments)
 	mux.HandleFunc("GET /api/tournaments/{slug}", h.getTournament)
 	mux.HandleFunc("POST /api/tournaments/{slug}/entries", h.register)
+	mux.HandleFunc("POST /api/tournaments/{slug}/teams", h.registerTeam)
 	mux.HandleFunc("GET /api/admin/tournaments", requireAdmin(h.listTournaments))
 	mux.HandleFunc("POST /api/admin/tournaments", requireAdmin(h.createTournament))
 	mux.HandleFunc("DELETE /api/admin/tournaments/{slug}", requireAdmin(h.deleteTournament))
@@ -107,6 +108,35 @@ func (h TournamentHandler) register(w http.ResponseWriter, r *http.Request) {
 		preferredName = entry.DisplayName
 	}
 	writeJSON(w, http.StatusCreated, map[string]string{"preferred_name": preferredName})
+}
+
+func (h TournamentHandler) registerTeam(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Players []registerPlayerRequest `json:"players"`
+	}
+	if !readTournamentJSON(w, r, &req) {
+		return
+	}
+	if len(req.Players) != 2 {
+		writeError(w, http.StatusBadRequest, "invalid_team_size", "A doubles team needs exactly two players.")
+		return
+	}
+	var roster [2]tournament.Entry
+	for i, player := range req.Players {
+		roster[i] = tournament.Entry{DisplayName: player.DisplayName, Nickname: player.Nickname}
+	}
+	team, err := h.Service.RegisterTeam(r.Context(), r.PathValue("slug"), roster)
+	if err != nil {
+		writeTournamentError(w, err)
+		return
+	}
+	names := [2]string{team[0].DisplayName, team[1].DisplayName}
+	for i, entry := range team {
+		if entry.Nickname != "" {
+			names[i] = entry.Nickname
+		}
+	}
+	writeJSON(w, http.StatusCreated, map[string][2]string{"preferred_names": names})
 }
 
 func (h TournamentHandler) listTournaments(w http.ResponseWriter, r *http.Request) {
@@ -298,7 +328,7 @@ func writeTournamentError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, tournament.ErrInvalidPairingMode), errors.Is(err, tournament.ErrInvalidPair):
 		writeError(w, http.StatusBadRequest, "invalid_tournament_pairing", err.Error())
-	case errors.Is(err, tournament.ErrPairingUnavailable), errors.Is(err, tournament.ErrDoublesRoster), errors.Is(err, tournament.ErrIncompletePairs):
+	case errors.Is(err, tournament.ErrTeamRegistrationUnavailable), errors.Is(err, tournament.ErrPairingUnavailable), errors.Is(err, tournament.ErrDoublesRoster), errors.Is(err, tournament.ErrIncompletePairs):
 		writeError(w, http.StatusConflict, "tournament_pairing_unavailable", err.Error())
 	case errors.Is(err, tournament.ErrInvalidName):
 		writeError(w, http.StatusBadRequest, "invalid_tournament_name", "Tournament name must contain 2 to 60 characters without control characters.")

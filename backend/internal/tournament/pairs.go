@@ -5,6 +5,8 @@ import (
 	"errors"
 	"math/rand/v2"
 	"slices"
+
+	"github.com/greg/darts-league/backend/internal/league"
 )
 
 type PairingMode string
@@ -17,12 +19,23 @@ const (
 type Pair [2]int64
 
 var (
-	ErrInvalidPairingMode = errors.New("choose random or manual pairing for doubles")
-	ErrPairingUnavailable = errors.New("only manual doubles tournaments allow editing pairs")
-	ErrInvalidPair        = errors.New("choose two different, unpaired entrants from this tournament")
-	ErrDoublesRoster      = errors.New("doubles needs an even number of entrants and at least four")
-	ErrIncompletePairs    = errors.New("assign a partner to every entrant before starting the tournament")
+	ErrTeamRegistrationUnavailable = errors.New("joint entry is available for manual doubles tournaments")
+	ErrInvalidPairingMode          = errors.New("choose random or manual pairing for doubles")
+	ErrPairingUnavailable          = errors.New("only manual doubles tournaments allow editing pairs")
+	ErrInvalidPair                 = errors.New("choose two different, unpaired entrants from this tournament")
+	ErrDoublesRoster               = errors.New("doubles needs an even number of entrants and at least four")
+	ErrIncompletePairs             = errors.New("assign a partner to every entrant before starting the tournament")
 )
+
+func (e Event) CheckTeamRegistration() error {
+	if !e.RegistrationOpen || len(e.Bracket) != 0 {
+		return league.ErrRegistrationClosed
+	}
+	if e.Pairing != PairingManual {
+		return ErrTeamRegistrationUnavailable
+	}
+	return nil
+}
 
 func (e *Event) UpdatePair(entries []Entry, pair Pair, remove bool) error {
 	if len(e.Bracket) != 0 {

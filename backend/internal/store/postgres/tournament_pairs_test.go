@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greg/darts-league/backend/internal/league"
 	"github.com/greg/darts-league/backend/internal/tournament"
 )
 
@@ -93,5 +94,36 @@ func TestManualDoublesPairsAndScores(t *testing.T) {
 		return slot.WinnerOf == semi.Number && slot.Player == winner.Player && slot.EntryID == winner.EntryID
 	}) {
 		t.Fatalf("the full winning team did not advance: %+v", final)
+	}
+}
+
+func TestTeamSignupIsAtomic(t *testing.T) {
+	ctx := context.Background()
+	store := approvalPG(t)
+	service := tournament.Service{Store: store, Now: time.Now}
+	event, err := service.CreateWithPairing(ctx, "Joint Entry Cup", "2027-03-20", "", tournament.DefaultMatchFormat(), tournament.PairingManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, event.Slug, true); err != nil {
+		t.Fatal(err)
+	}
+
+	duplicate := [2]tournament.Entry{{DisplayName: "Alex Morgan"}, {DisplayName: " alex  morgan "}}
+	if _, err := service.RegisterTeam(ctx, event.Slug, duplicate); !errors.Is(err, league.ErrDuplicatePlayerName) {
+		t.Fatalf("duplicate team registration returned %v", err)
+	}
+	if entries, err := store.ListTournamentEntries(ctx, event.Slug); err != nil || len(entries) != 0 {
+		t.Fatalf("failed team registration left entries: %v, %v", entries, err)
+	}
+
+	roster := [2]tournament.Entry{{DisplayName: "Alex Morgan"}, {DisplayName: "Beth Davies"}}
+	team, err := service.RegisterTeam(ctx, event.Slug, roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := store.GetTournament(ctx, event.Slug)
+	if err != nil || !slices.Equal(current.Pairs, []tournament.Pair{{team[0].ID, team[1].ID}}) {
+		t.Fatalf("joint entry did not persist the pair: %v, %v", current.Pairs, err)
 	}
 }
