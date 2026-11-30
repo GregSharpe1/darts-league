@@ -22,7 +22,7 @@ export function TournamentList({ events, admin = false, cards = false }: { event
             <div className="division-board-copy tournament-list-label">
               <h3><Link className="tournament-link" to={eventPath}>{event.name}</Link></h3>
               <p className="fixture-meta">
-                Starts <TournamentDate date={event.starts_on} />
+                {event.pairing ? 'Doubles | ' : ''}Starts <TournamentDate date={event.starts_on} />
                 {event.ends_on ? <> &middot; Play by <TournamentDate date={event.ends_on} /></> : null}
               </p>
               <div><span className={acceptsEntries ? 'status-pill live' : 'status-pill'}>{status}</span></div>
@@ -35,7 +35,7 @@ export function TournamentList({ events, admin = false, cards = false }: { event
               <Link className="tournament-link" to={eventPath}>{event.name}</Link>
               <div className="fixture-meta">
                 {admin ? <TournamentDateRange startsOn={event.starts_on} endsOn={event.ends_on} /> : <TournamentDate date={event.starts_on} />}
-                {' | '}{status}
+                {event.pairing ? ' | Doubles' : ''}{' | '}{status}
               </div>
             </div>
             {action}

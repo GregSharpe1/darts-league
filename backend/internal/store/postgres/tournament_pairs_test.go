@@ -1,0 +1,97 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/greg/darts-league/backend/internal/tournament"
+)
+
+func TestManualDoublesPairsAndScores(t *testing.T) {
+	ctx := context.Background()
+	store := approvalPG(t)
+	service := tournament.Service{Store: store, Now: time.Now}
+	event, err := service.CreateWithPairing(ctx, "Doubles Cup", "2027-03-20", "", tournament.DefaultMatchFormat(), tournament.PairingManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slug := event.Slug
+	if _, err := store.SetTournamentRegistration(ctx, slug, true); err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, name := range []string{"Alex", "Beth", "Cara", "Dana", "Evan", "Fran", "Grace"} {
+		entry, err := service.Register(ctx, slug, name, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, entry.ID)
+	}
+	first := tournament.Pair{ids[0], ids[1]}
+	if _, err := store.UpdateTournamentPair(ctx, slug, first, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []tournament.Pair{{ids[0], ids[2]}, {ids[2], ids[2]}, {ids[2], -1}} {
+		if _, err := store.UpdateTournamentPair(ctx, slug, invalid, false); !errors.Is(err, tournament.ErrInvalidPair) {
+			t.Fatalf("pair %v returned %v", invalid, err)
+		}
+	}
+	if err := store.DeleteTournamentEntry(ctx, slug, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if event, err := store.GetTournament(ctx, slug); err != nil || len(event.Pairs) != 0 {
+		t.Fatalf("removed entrant's pairing was retained: %v, %v", event.Pairs, err)
+	}
+
+	if _, err := store.SetTournamentRegistration(ctx, slug, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StartTournament(ctx, slug); !errors.Is(err, tournament.ErrIncompletePairs) {
+		t.Fatalf("incomplete draw returned %v", err)
+	}
+	pairs := []tournament.Pair{{ids[1], ids[2]}, {ids[3], ids[4]}, {ids[5], ids[6]}}
+	for _, pair := range pairs {
+		if _, err := store.UpdateTournamentPair(ctx, slug, pair, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	event, err = store.StartTournament(ctx, slug)
+	if err != nil || !slices.Equal(event.Pairs, pairs) {
+		t.Fatalf("publish returned pairs %v, %v", event.Pairs, err)
+	}
+	if _, err := store.UpdateTournamentPair(ctx, slug, pairs[0], true); !errors.Is(err, tournament.ErrTournamentStarted) {
+		t.Fatalf("published pairs were editable: %v", err)
+	}
+
+	var semi tournament.BracketMatch
+	for _, match := range event.Bracket[0] {
+		if !match.Slots[0].Bye && !match.Slots[1].Bye {
+			semi = match
+			break
+		}
+	}
+	score := tournament.ScoreCorrection{
+		Record: true, Legs: [2]int{3, 1}, Entrants: [2]int64{semi.Slots[0].EntryID, semi.Slots[1].EntryID},
+		Actor: "admin", Reason: "Result from the board",
+	}
+	if _, err := service.CorrectScore(ctx, slug, semi.Number, score); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CorrectScore(ctx, slug, semi.Number, score); !errors.Is(err, tournament.ErrScoreNotReady) {
+		t.Fatalf("duplicate score returned %v", err)
+	}
+	event, err = store.GetTournament(ctx, slug)
+	if err != nil || !slices.Equal(event.Pairs, pairs) {
+		t.Fatalf("reload returned pairs %v, %v", event.Pairs, err)
+	}
+	final := event.Bracket[1][0]
+	winner := semi.Slots[0]
+	if !slices.ContainsFunc(final.Slots[:], func(slot tournament.BracketSlot) bool {
+		return slot.WinnerOf == semi.Number && slot.Player == winner.Player && slot.EntryID == winner.EntryID
+	}) {
+		t.Fatalf("the full winning team did not advance: %+v", final)
+	}
+}

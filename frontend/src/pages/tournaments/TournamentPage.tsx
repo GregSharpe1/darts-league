@@ -114,10 +114,11 @@ function TournamentRules({ event }: { event: Tournament }) {
     <section className="content-panel tournament-rules" aria-labelledby="tournament-rules-heading">
       <h2 id="tournament-rules-heading">Tournament rules</h2>
       <ul className="tournament-rules-list">
-        <li>This is a single-elimination knockout. The winner advances and the loser is eliminated. A bye advances a player automatically.</li>
+        <li>This is a single-elimination knockout. The winner advances and the loser is eliminated. A bye advances a {event.pairing ? 'team' : 'player'} automatically.</li>
         <li>Each match is {event.game_variant}, first to {event.legs_to_win} {event.legs_to_win === 1 ? 'leg' : 'legs'}.</li>
+        {event.pairing ? <li>{event.pairing === 'random' ? 'Partners are drawn at random when the bracket is published.' : 'The organiser assigns partners before publishing the bracket.'} Teams stay together throughout the tournament.</li> : null}
         {event.ends_on ? (
-          <li>Finish your matches by the end of <TournamentDate date={event.ends_on} /> (UK time). The organiser arranges Autodarts simulations for the remaining matches, with a bot representing each player.</li>
+          <li>Finish your matches by the end of <TournamentDate date={event.ends_on} /> (UK time).{event.pairing ? '' : ' The organiser arranges Autodarts simulations for the remaining matches, with a bot representing each player.'}</li>
         ) : null}
       </ul>
     </section>

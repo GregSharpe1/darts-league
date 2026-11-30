@@ -25,12 +25,14 @@ var (
 )
 
 type Event struct {
-	Slug             string  `json:"slug"`
-	Name             string  `json:"name"`
-	StartsOn         string  `json:"starts_on"`
-	EndsOn           string  `json:"ends_on,omitempty"`
-	RegistrationOpen bool    `json:"registration_open"`
-	Bracket          Bracket `json:"bracket,omitempty"`
+	Slug             string      `json:"slug"`
+	Name             string      `json:"name"`
+	StartsOn         string      `json:"starts_on"`
+	EndsOn           string      `json:"ends_on,omitempty"`
+	RegistrationOpen bool        `json:"registration_open"`
+	Pairing          PairingMode `json:"pairing,omitempty"`
+	Pairs            []Pair      `json:"pairs,omitempty"`
+	Bracket          Bracket     `json:"bracket,omitempty"`
 	MatchFormat
 }
 
@@ -70,6 +72,7 @@ type Store interface {
 	SetTournamentRegistration(context.Context, string, bool) (Event, error)
 	UpdateTournamentFormat(context.Context, string, MatchFormat) (Event, error)
 	UpdateTournamentEndDate(context.Context, string, string) (Event, error)
+	UpdateTournamentPair(context.Context, string, Pair, bool) (Event, error)
 	StartTournament(context.Context, string) (Event, error)
 	CreateTournamentEntry(context.Context, string, Entry) (Entry, error)
 	ListTournamentEntries(context.Context, string) ([]Entry, error)
@@ -87,6 +90,13 @@ type Service struct {
 }
 
 func (s Service) Create(ctx context.Context, name, startsOn, endsOn string, format MatchFormat) (Event, error) {
+	return s.CreateWithPairing(ctx, name, startsOn, endsOn, format, "")
+}
+
+func (s Service) CreateWithPairing(ctx context.Context, name, startsOn, endsOn string, format MatchFormat, pairing PairingMode) (Event, error) {
+	if pairing != "" && pairing != PairingRandom && pairing != PairingManual {
+		return Event{}, ErrInvalidPairingMode
+	}
 	normalizedName := league.NormalizeWhitespace(name)
 	if strings.ContainsFunc(name, unicode.IsControl) || utf8.RuneCountInString(normalizedName) < 2 || utf8.RuneCountInString(normalizedName) > 60 {
 		return Event{}, ErrInvalidName
@@ -102,7 +112,7 @@ func (s Service) Create(ctx context.Context, name, startsOn, endsOn string, form
 		return Event{}, err
 	}
 	base := tournamentSlug(normalizedName)
-	event := Event{Slug: base, Name: normalizedName, StartsOn: startsOn, EndsOn: endsOn, MatchFormat: format}
+	event := Event{Slug: base, Name: normalizedName, StartsOn: startsOn, EndsOn: endsOn, MatchFormat: format, Pairing: pairing}
 	for suffix := 2; ; suffix++ {
 		created, err := s.Store.CreateTournament(ctx, event)
 		if !errors.Is(err, ErrDuplicateSlug) {

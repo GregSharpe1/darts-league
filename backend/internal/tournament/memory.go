@@ -97,11 +97,10 @@ func (s *MemoryStore) StartTournament(_ context.Context, slug string) (Event, er
 	if !exists {
 		return Event{}, ErrNotFound
 	}
-	bracket, err := DrawBracket(event, s.entries[slug])
+	event, err := event.Publish(s.entries[slug])
 	if err != nil {
 		return Event{}, err
 	}
-	event.Bracket = bracket
 	s.events[slug] = event
 	return event, nil
 }
@@ -180,6 +179,8 @@ func (s *MemoryStore) DeleteTournamentEntry(_ context.Context, slug string, id i
 	if index < 0 {
 		return ErrEntryNotFound
 	}
+	event.RemoveEntryPair(id)
+	s.events[slug] = event
 	s.entries[slug] = slices.Delete(entries, index, index+1)
 	return nil
 }

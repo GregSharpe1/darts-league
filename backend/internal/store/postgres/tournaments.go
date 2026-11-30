@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const tournamentColumns = `slug, name, to_char(starts_on, 'YYYY-MM-DD'), COALESCE(to_char(ends_on, 'YYYY-MM-DD'), ''), registration_open, bracket, game_variant, legs_to_win`
+const tournamentColumns = `slug, name, to_char(starts_on, 'YYYY-MM-DD'), COALESCE(to_char(ends_on, 'YYYY-MM-DD'), ''), registration_open, bracket, game_variant, legs_to_win, pairing, pairs`
 const tournamentEntryColumns = `id, display_name, nickname, registered_at`
 
 func scanTournament(row pgx.Row) (tournament.Event, error) {
 	var event tournament.Event
-	err := row.Scan(&event.Slug, &event.Name, &event.StartsOn, &event.EndsOn, &event.RegistrationOpen, &event.Bracket, &event.GameVariant, &event.LegsToWin)
+	err := row.Scan(&event.Slug, &event.Name, &event.StartsOn, &event.EndsOn, &event.RegistrationOpen, &event.Bracket, &event.GameVariant, &event.LegsToWin, &event.Pairing, &event.Pairs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = tournament.ErrNotFound
 	}
@@ -23,9 +23,9 @@ func scanTournament(row pgx.Row) (tournament.Event, error) {
 
 func (s *Store) CreateTournament(ctx context.Context, event tournament.Event) (tournament.Event, error) {
 	created, err := scanTournament(s.pool.QueryRow(ctx, `
-		INSERT INTO tournaments (slug, name, starts_on, ends_on, game_variant, legs_to_win)
-		VALUES ($1, $2, $3::text::date, NULLIF($4, '')::date, $5, $6) ON CONFLICT (slug) DO NOTHING
-		RETURNING `+tournamentColumns, event.Slug, event.Name, event.StartsOn, event.EndsOn, event.GameVariant, event.LegsToWin))
+		INSERT INTO tournaments (slug, name, starts_on, ends_on, game_variant, legs_to_win, pairing)
+		VALUES ($1, $2, $3::text::date, NULLIF($4, '')::date, $5, $6, $7) ON CONFLICT (slug) DO NOTHING
+		RETURNING `+tournamentColumns, event.Slug, event.Name, event.StartsOn, event.EndsOn, event.GameVariant, event.LegsToWin, event.Pairing))
 	if errors.Is(err, tournament.ErrNotFound) {
 		err = tournament.ErrDuplicateSlug
 	}
@@ -99,13 +99,13 @@ func (s *Store) StartTournament(ctx context.Context, slug string) (tournament.Ev
 	if err != nil {
 		return tournament.Event{}, err
 	}
-	bracket, err := tournament.DrawBracket(event, entries)
+	event, err = event.Publish(entries)
 	if err != nil {
 		return tournament.Event{}, err
 	}
 	event, err = scanTournament(tx.QueryRow(ctx, `
-		UPDATE tournaments SET bracket = $2 WHERE slug = $1
-		RETURNING `+tournamentColumns, slug, bracket))
+		UPDATE tournaments SET bracket = $2, pairs = $3 WHERE slug = $1
+		RETURNING `+tournamentColumns, slug, event.Bracket, event.Pairs))
 	if err != nil {
 		return tournament.Event{}, err
 	}
@@ -228,5 +228,37 @@ func (s *Store) DeleteTournamentEntry(ctx context.Context, slug string, id int64
 	if tag.RowsAffected() == 0 {
 		return tournament.ErrEntryNotFound
 	}
+	if len(event.Pairs) != 0 {
+		event.RemoveEntryPair(id)
+		if _, err := tx.Exec(ctx, `UPDATE tournaments SET pairs = $2 WHERE slug = $1`, slug, event.Pairs); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
+}
+
+func (s *Store) UpdateTournamentPair(ctx context.Context, slug string, pair tournament.Pair, remove bool) (tournament.Event, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return tournament.Event{}, err
+	}
+	defer tx.Rollback(ctx)
+	event, err := lockTournament(ctx, tx, slug)
+	if err != nil {
+		return tournament.Event{}, err
+	}
+	entries, err := listTournamentEntries(ctx, tx, slug)
+	if err != nil {
+		return tournament.Event{}, err
+	}
+	if err := event.UpdatePair(entries, pair, remove); err != nil {
+		return tournament.Event{}, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tournaments SET pairs = $2 WHERE slug = $1`, slug, event.Pairs); err != nil {
+		return tournament.Event{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return tournament.Event{}, err
+	}
+	return event, nil
 }

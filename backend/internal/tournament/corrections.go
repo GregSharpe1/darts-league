@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	ErrScoreNotReady    = errors.New("only a ready, unscored doubles match can accept a new score")
 	ErrScoreNotRecorded = errors.New("no score is recorded for this match")
 	ErrScoreChanged     = errors.New("the match or a later round changed. Reload the tournament and review the correction.")
 	ErrCorrectionReason = errors.New("enter a correction reason of up to 500 characters")
@@ -18,6 +19,7 @@ var (
 )
 
 type ScoreCorrection struct {
+	Record       bool
 	Legs         [2]int
 	PreviousLegs [2]int
 	Entrants     [2]int64
@@ -76,13 +78,22 @@ func (e Event) ApplyScoreCorrection(number int, correction ScoreCorrection) (Bra
 			}
 		}
 	}
-	if match == nil || match.Legs == nil {
-		return nil, nil, ErrScoreNotRecorded
+	if correction.Record {
+		if e.Pairing == "" || match == nil || !match.ready() {
+			return nil, nil, ErrScoreNotReady
+		}
+	} else {
+		if match == nil || match.Legs == nil {
+			return nil, nil, ErrScoreNotRecorded
+		}
+		if *match.Legs != correction.PreviousLegs {
+			return nil, nil, ErrScoreChanged
+		}
 	}
-	if *match.Legs != correction.PreviousLegs || [2]int64{match.Slots[0].EntryID, match.Slots[1].EntryID} != correction.Entrants {
+	if [2]int64{match.Slots[0].EntryID, match.Slots[1].EntryID} != correction.Entrants {
 		return nil, nil, ErrScoreChanged
 	}
-	if *match.Legs == correction.Legs && len(correction.ClearMatches) == 0 {
+	if match.Legs != nil && *match.Legs == correction.Legs && len(correction.ClearMatches) == 0 {
 		return bracket, nil, nil
 	}
 

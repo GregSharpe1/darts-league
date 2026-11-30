@@ -37,7 +37,7 @@ func (m BracketMatch) ready() bool {
 }
 
 func (e Event) ImportCandidates(entries []Entry, imported autodarts.Import) []league.TournamentImportCandidate {
-	if e.GameVariant != league.GameVariant501 || (e.LegsToWin != 2 && e.LegsToWin != 3) || len(imported.Players) != 2 {
+	if e.Pairing != "" || e.GameVariant != league.GameVariant501 || (e.LegsToWin != 2 && e.LegsToWin != 3) || len(imported.Players) != 2 {
 		return nil
 	}
 	a, b := imported.Players[0], imported.Players[1]
@@ -84,7 +84,7 @@ func (e Event) ImportCandidates(entries []Entry, imported autodarts.Import) []le
 }
 
 func (e Event) RecordImportedMatch(number int, players []autodarts.Player, mapping map[string]int64) (league.TournamentImportResult, error) {
-	if len(players) != 2 {
+	if e.Pairing != "" || len(players) != 2 {
 		return league.TournamentImportResult{}, league.ErrInvalidMapping
 	}
 	for _, round := range e.Bracket {
