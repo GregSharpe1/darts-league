@@ -20,6 +20,7 @@ type Placements = {
   name: string
   league: Placement | null
   tournament: Placement | null
+  tournament_formats?: Partial<Record<'singles' | 'doubles', Placement | null>>
   league_seasons?: LeagueSeason[]
 }
 
@@ -54,11 +55,17 @@ function PlacementCard({ label, placement, empty }: {
 }
 
 function PlacementSection({ placements }: { placements: Placements }) {
+  const { singles, doubles } = placements.tournament_formats ?? {}
+  const hasBothFormats = singles !== undefined && doubles !== undefined
   return <section className="content-panel" aria-labelledby="player-placements-title">
     <h2 id="player-placements-title">Best placements</h2>
-    <div className="player-best-placements">
+    <div className={hasBothFormats ? 'player-best-placements player-best-placements--three' : 'player-best-placements'}>
       <PlacementCard label="League" placement={placements.league} empty="No final league placement yet." />
-      <PlacementCard label="Tournament" placement={placements.tournament} empty="No recorded tournament finish yet." />
+      {singles !== undefined ? <PlacementCard label="Tournament Singles" placement={singles} empty="No recorded singles finish yet." /> : null}
+      {doubles !== undefined ? <PlacementCard label="Tournament Doubles" placement={doubles} empty="No recorded doubles finish yet." /> : null}
+      {singles === undefined && doubles === undefined ? (
+        <PlacementCard label="Tournament" placement={placements.tournament} empty="No recorded tournament finish yet." />
+      ) : null}
     </div>
   </section>
 }
@@ -68,8 +75,11 @@ function LeagueSeasonNavigation({ seasons, admin = false }: { seasons: LeagueSea
     <h2 id="player-seasons-title">League seasons</h2>
     <ul className="player-season-links">
       {seasons.map(season => <li key={season.season_id}>
-        <NavLink className="text-link" end to={`${admin ? '/admin' : ''}/seasons/${season.season_id}/players/${season.player_id}`}>
-          {season.name}
+        <NavLink end to={`${admin ? '/admin' : ''}/seasons/${season.season_id}/players/${season.player_id}`}>
+          {({ isActive }) => <>
+            <span>{season.name}</span>
+            {isActive ? <span className="player-season-status" aria-hidden="true">Viewing</span> : null}
+          </>}
         </NavLink>
       </li>)}
     </ul>

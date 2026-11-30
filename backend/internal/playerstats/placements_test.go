@@ -143,6 +143,43 @@ func TestHistoricalLeaguePlacementAndTournamentIdentity(t *testing.T) {
 		got.LeagueSeasons[1] != (LeagueSeasonLink{SeasonID: nextSeason.ID, PlayerID: returning.ID, Name: nextSeason.Name}) {
 		t.Fatalf("expected linked season links oldest first: %+v, %v", got.LeagueSeasons, err)
 	}
+	_, err = events.CreateTournament(ctx, tournament.Event{
+		Slug: "doubles-cup", Name: "Doubles Cup", StartsOn: "2026-05-15", RegistrationOpen: true,
+		Pairing: tournament.PairingManual, MatchFormat: tournament.DefaultMatchFormat(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	team, err := events.CreateTournamentTeam(ctx, "doubles-cup", [2]tournament.Entry{
+		{DisplayName: "Teammate"},
+		{DisplayName: "Alex Morgan", ReturningIdentityID: index[entryKey{"league", player.ID}]},
+	})
+	team = must(t, team, err)
+	otherTeam, err := events.CreateTournamentTeam(ctx, "doubles-cup", [2]tournament.Entry{
+		{DisplayName: "First Rival"}, {DisplayName: "Second Rival"},
+	})
+	must(t, otherTeam, err)
+	event, err = events.SetTournamentRegistration(ctx, "doubles-cup", false)
+	must(t, event, err)
+	event, err = events.StartTournament(ctx, "doubles-cup")
+	event = must(t, event, err)
+	got, err = service.ForLeaguePlayer(ctx, season.ID, player.ID)
+	doubles, enteredDoubles := got.TournamentFormats["doubles"]
+	if err != nil || !enteredDoubles || doubles != nil {
+		t.Fatalf("unscored doubles participation: %+v, %v", got, err)
+	}
+	doublesFinal := &event.Bracket[0][0]
+	score := [2]int{0, 3}
+	if doublesFinal.Slots[0].EntryID == team[0].ID {
+		score = [2]int{3, 0}
+	}
+	doublesFinal.Legs, doublesFinal.WinnerID = &score, team[0].ID
+	got, err = service.ForLeaguePlayer(ctx, season.ID, player.ID)
+	singles, doubles := got.TournamentFormats["singles"], got.TournamentFormats["doubles"]
+	if err != nil || singles == nil || singles.Position != 1 || singles.TournamentSlug != "cup" ||
+		doubles == nil || doubles.Position != 1 || doubles.TournamentSlug != "doubles-cup" {
+		t.Fatalf("expected separate wins for singles and doubles: %+v, %v", got, err)
+	}
 }
 
 func TestTournamentFinishUsesRecordedEliminationsAndByes(t *testing.T) {
