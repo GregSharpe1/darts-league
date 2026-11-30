@@ -64,7 +64,7 @@ it('renders league, singles and doubles placements separately', async () => {
   })
   show()
   const best = within(await screen.findByRole('region', { name: 'Best placements' }))
-  expect(best.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['League', 'Singles', 'Doubles'])
+  expect(best.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['League', 'Tournament Singles', 'Tournament Doubles'])
   expect(best.getByRole('link', { name: 'City Cup' })).toHaveAttribute('href', '/tournaments/city-cup')
   expect(best.getByRole('link', { name: 'Doubles Cup' })).toHaveAttribute('href', '/tournaments/doubles-cup')
 })

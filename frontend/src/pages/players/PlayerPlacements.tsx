@@ -61,8 +61,8 @@ function PlacementSection({ placements }: { placements: Placements }) {
     <h2 id="player-placements-title">Best placements</h2>
     <div className={hasBothFormats ? 'player-best-placements player-best-placements--three' : 'player-best-placements'}>
       <PlacementCard label="League" placement={placements.league} empty="No final league placement yet." />
-      {singles !== undefined ? <PlacementCard label="Singles" placement={singles} empty="No recorded singles finish yet." /> : null}
-      {doubles !== undefined ? <PlacementCard label="Doubles" placement={doubles} empty="No recorded doubles finish yet." /> : null}
+      {singles !== undefined ? <PlacementCard label="Tournament Singles" placement={singles} empty="No recorded singles finish yet." /> : null}
+      {doubles !== undefined ? <PlacementCard label="Tournament Doubles" placement={doubles} empty="No recorded doubles finish yet." /> : null}
       {singles === undefined && doubles === undefined ? (
         <PlacementCard label="Tournament" placement={placements.tournament} empty="No recorded tournament finish yet." />
       ) : null}
