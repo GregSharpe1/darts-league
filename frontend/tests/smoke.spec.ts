@@ -752,6 +752,8 @@ test('admins open a tournament and manage public entries independently of the le
     const identity_id = Number(await selection.inputValue())
     await publicPage.getByRole('button', { name: 'Enter tournament' }).click()
     await expect(publicPage.getByText('Sharp Shot is registered for Cardiff Spring Knockout.')).toBeVisible()
+    await expect(publicPage.getByRole('link', { name: 'Sign up as a new player' })).toHaveCount(0)
+    await captureScreenshot(publicPage, 'tournament-signup-success.png')
     expect((await publicPage.request.post(`/api/tournaments/${secondSlug}/returning-entry`, { data: { identity_id } })).status()).toBe(409)
     const eligible = await (await publicPage.request.get(`/api/tournaments/${secondSlug}/returning-entry`)).json()
     expect(eligible.map((profile: { identity_id: number }) => profile.identity_id)).not.toContain(identity_id)

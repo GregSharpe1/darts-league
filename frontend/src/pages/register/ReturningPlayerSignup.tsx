@@ -11,21 +11,25 @@ type ReturningProps = {
   action: string
   endpoint: string
   successMessage: (name: string) => string
+  hideNewPlayerAfterSignup?: boolean
 }
 
 export function ReturningPlayerSignup({ children, ...props }: ReturningProps & { children: ReactNode }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
+  const [registered, setRegistered] = useState(false)
   return params.get('new') === '1' ? <>
     {children}
     <p className="competition-signup-alternate"><Link className="text-link" to={pathname}>Returning player? Select your profile</Link></p>
   </> : <>
-    <ReturningPlayerForm key={props.endpoint} {...props} />
-    <p className="competition-signup-alternate"><Link className="text-link" to="?new=1">Sign up as a new player</Link></p>
+    <ReturningPlayerForm key={props.endpoint} {...props} onRegistered={() => setRegistered(true)} />
+    {props.hideNewPlayerAfterSignup && registered ? null : (
+      <p className="competition-signup-alternate"><Link className="text-link" to="?new=1">Sign up as a new player</Link></p>
+    )}
   </>
 }
 
-function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProps) {
+function ReturningPlayerForm({ action, endpoint, successMessage, onRegistered }: ReturningProps & { onRegistered: () => void }) {
   const [identity, setIdentity] = useState('')
   const client = useQueryClient()
   const queryKey = returningProfilesKey(endpoint)
@@ -34,7 +38,10 @@ function ReturningPlayerForm({ action, endpoint, successMessage }: ReturningProp
     mutationFn: () => request<{ preferred_name: string }>(endpoint, {
       method: 'POST', body: JSON.stringify({ identity_id: Number(identity) }),
     }),
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey })
+      onRegistered()
+    },
     onError: async error => {
       if (error instanceof ApiError && error.status === 409) {
         setIdentity('')
