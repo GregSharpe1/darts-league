@@ -415,6 +415,8 @@ test('register, assign divisions, start season, enter result, and view division 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.getByRole('button', { name: 'Register for the league' }).click()
   await expect(page.getByText('The Freeze is registered and waiting for division assignment.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign up as a new player' })).toHaveCount(0)
+  await captureScreenshot(page, 'league-signup-success.png')
   await page.reload()
   const eligibleLeaguePlayers = page.getByLabel('Previous player profile')
   await expect(eligibleLeaguePlayers.getByRole('option', { name: /The Iceman/ })).toHaveCount(1)

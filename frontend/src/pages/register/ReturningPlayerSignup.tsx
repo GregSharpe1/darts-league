@@ -11,7 +11,6 @@ type ReturningProps = {
   action: string
   endpoint: string
   successMessage: (name: string) => string
-  hideNewPlayerAfterSignup?: boolean
 }
 
 export function ReturningPlayerSignup({ children, ...props }: ReturningProps & { children: ReactNode }) {
@@ -23,7 +22,7 @@ export function ReturningPlayerSignup({ children, ...props }: ReturningProps & {
     <p className="competition-signup-alternate"><Link className="text-link" to={pathname}>Returning player? Select your profile</Link></p>
   </> : <>
     <ReturningPlayerForm key={props.endpoint} {...props} onRegistered={() => setRegistered(true)} />
-    {props.hideNewPlayerAfterSignup && registered ? null : (
+    {registered ? null : (
       <p className="competition-signup-alternate"><Link className="text-link" to="?new=1">Sign up as a new player</Link></p>
     )}
   </>

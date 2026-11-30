@@ -100,7 +100,7 @@ function TournamentRegistration({ slug }: { slug: string }) {
           {event.registration_open && event.pairing === 'manual' ? (
             <TournamentTeamSignup event={event} />
           ) : event.registration_open ? (
-            <ReturningPlayerSignup action="Enter tournament" hideNewPlayerAfterSignup
+            <ReturningPlayerSignup action="Enter tournament"
               endpoint={returningEndpoint}
               successMessage={name => `${name} is registered for ${event.name}.`}>
               <PlayerSignupForm
