@@ -295,7 +295,7 @@ test('register, assign divisions, start season, enter result, and view division 
   await playerSearch.fill('freeze')
   await page.getByRole('link', { name: /The Freeze/ }).click()
   await expect(page.getByRole('heading', { name: 'The Freeze', exact: true })).toBeVisible()
-  await expect(page.locator('.player-first-name')).toHaveText('Luke')
+  await expect(page.locator('.player-display-name')).toHaveText('Luke Humphries')
   const bestPlacements = page.getByRole('region', { name: 'Best placements' })
   await expect(bestPlacements.getByText('No final league placement yet.')).toBeVisible()
   await expect(bestPlacements.getByText('No recorded tournament finish yet.')).toBeVisible()
@@ -775,7 +775,7 @@ test('admins open a tournament and manage public entries independently of the le
     await expect(bracket.getByRole('link', { name: 'Alex Morgan', exact: true }).first()).toBeVisible()
     await bracket.getByRole('link', { name: 'Sharp Shot', exact: true }).first().click()
     await expect(publicPage.getByRole('heading', { name: 'Sharp Shot' })).toBeVisible()
-    await expect(publicPage.locator('.player-first-name')).toHaveText('Maya')
+    await expect(publicPage.locator('.player-display-name')).toHaveText('Maya Evans')
     await expect(publicPage.getByRole('region', { name: 'Best placements' })).toBeVisible()
     const uploadPhoto = publicPage.getByRole('button', { name: 'Upload photo' })
     const chooser = publicPage.waitForEvent('filechooser')
@@ -1029,7 +1029,7 @@ test('two public entrants can register together in a manual doubles tournament',
     expect(await firstPlayer.getAttribute('href')).not.toBe(await secondPlayer.getAttribute('href'))
     await captureScreenshot(publicPage, 'tournament-doubles-bracket-links.png')
     await secondPlayer.click()
-    await expect(publicPage.locator('.player-first-name')).toHaveText('Beth')
+    await expect(publicPage.locator('.player-display-name')).toHaveText('Beth Parks')
 
   } finally {
     await publicPage.close()

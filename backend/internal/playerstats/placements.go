@@ -45,7 +45,7 @@ type LeagueSeasonLink struct {
 }
 
 type Placements struct {
-	FirstName         string                `json:"first_name,omitempty"`
+	DisplayName       string                `json:"display_name,omitempty"`
 	Name              string                `json:"name"`
 	League            *Placement            `json:"league"`
 	Tournament        *Placement            `json:"tournament"`
@@ -301,7 +301,7 @@ func (s Service) best(ctx context.Context, entry entryKey, name, displayName str
 	if identityID == 0 {
 		return Placements{}, league.ErrPlayerNotFound
 	}
-	best := Placements{Name: name, FirstName: league.FirstName(displayName), LeagueSeasons: []LeagueSeasonLink{}, TournamentFormats: make(map[string]*Placement)}
+	best := Placements{Name: name, DisplayName: displayName, LeagueSeasons: []LeagueSeasonLink{}, TournamentFormats: make(map[string]*Placement)}
 	if err := s.addLeaguePlacements(ctx, index, identityID, &best); err != nil {
 		return Placements{}, err
 	}

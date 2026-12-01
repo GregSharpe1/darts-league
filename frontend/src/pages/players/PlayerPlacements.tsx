@@ -19,7 +19,7 @@ type LeagueSeason = {
 
 type Placements = {
   name: string
-  first_name?: string
+  display_name?: string
   league: Placement | null
   tournament: Placement | null
   tournament_formats?: Partial<Record<'singles' | 'doubles', Placement | null>>
@@ -99,9 +99,9 @@ export function LeaguePlayerPlacements({ seasonId, playerId, admin }: { seasonId
   </>
 }
 
-export function PlayerFirstName({ name, firstName }: { name: string; firstName?: string }) {
-  if (!firstName || name.split(/\s+/)[0].toLowerCase() === firstName.toLowerCase()) return null
-  return <p className="player-first-name">{firstName}</p>
+export function PlayerDisplayName({ name, displayName }: { name: string; displayName?: string }) {
+  if (!displayName || name.toLowerCase() === displayName.toLowerCase()) return null
+  return <p className="player-display-name">{displayName}</p>
 }
 
 export function TournamentPlayerPage() {
@@ -118,7 +118,7 @@ export function TournamentPlayerPage() {
           <div className="player-hero-heading">
             <div className="player-hero-title">
               <h1>{query.data.name}</h1>
-              <PlayerFirstName name={query.data.name} firstName={query.data.first_name} />
+              <PlayerDisplayName name={query.data.name} displayName={query.data.display_name} />
             </div>
             <PlayerPhoto key={profile} endpoint={`${profile}/photo`} name={query.data.name} />
           </div>

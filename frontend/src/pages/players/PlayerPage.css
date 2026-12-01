@@ -153,7 +153,7 @@
   margin-bottom: 1rem;
 }
 
-.player-first-name { font-weight: 600; }
+.player-display-name { font-weight: 600; }
 
 .player-hero-title {
   grid-column: 1;

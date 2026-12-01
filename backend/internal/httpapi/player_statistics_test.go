@@ -70,7 +70,7 @@ func TestPlayerStatisticsScopeAndVisibility(t *testing.T) {
 			if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			for _, secret := range []string{"ExampleSurname", "account_id", "source_payload", "display_name", "seat-a", "seat-b", "fictional-match", "digest"} {
+			for _, secret := range []string{"account_id", "source_payload", "seat-a", "seat-b", "fictional-match", "digest"} {
 				if strings.Contains(w.Body.String(), secret) {
 					t.Fatalf("leaked %s", secret)
 				}
@@ -82,7 +82,7 @@ func TestPlayerStatisticsScopeAndVisibility(t *testing.T) {
 	adminPath := strings.Replace(path, "/api/", "/api/admin/", 1)
 	get(adminPath, false, 401)
 	get("/api/admin/seasons/bad/players/0/statistics", false, 401)
-	if got := get(path, false, 200); got.Played != 0 || len(got.History) != 0 || got.PreferredName != "Arrow" || got.FirstName != "Alice" {
+	if got := get(path, false, 200); got.Played != 0 || len(got.History) != 0 || got.PreferredName != "Arrow" || got.DisplayName != "Alice ExampleSurname" {
 		t.Fatalf("hidden match: %+v", got)
 	}
 	if got := get(adminPath, true, 200); got.Played != 1 || got.Points != 2 {
