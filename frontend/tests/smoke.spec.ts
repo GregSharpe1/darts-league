@@ -305,11 +305,11 @@ test('register, assign divisions, start season, enter result, and view division 
     await visitor.goto(profile)
     const photo = visitor.getByRole('img', { name: "The Freeze's profile photo" })
     await expect(photo).toBeHidden()
-    await visitor.locator('.player-photo input[type=file]').setInputFiles({
+    await visitor.locator('.player-photo-actions input[type=file]').setInputFiles({
       name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('invalid image'),
     })
     await expect(visitor.getByRole('alert')).toHaveText('This photo could not be opened.')
-    await visitor.locator('.player-photo input[type=file]').setInputFiles(path.resolve(currentDirectory, '../public/favicon.png'))
+    await visitor.locator('.player-photo-actions input[type=file]').setInputFiles(path.resolve(currentDirectory, '../public/favicon.png'))
     await expect(visitor.getByRole('img', { name: 'Square photo preview' })).toBeVisible()
     await expect(photo).toBeHidden()
     const savePhoto = visitor.getByRole('button', { name: 'Save photo' })
@@ -322,7 +322,7 @@ test('register, assign divisions, start season, enter result, and view division 
     await expect(photo).toBeVisible()
     await visitor.setViewportSize({ width: 375, height: 850 })
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await expect(visitor.locator('.player-photo-frame')).toHaveCSS('width', '144px')
+    await expect(visitor.locator('.player-photo-frame')).toHaveCSS('width', '165px')
     const titleBox = await visitor.getByRole('heading', { name: 'The Freeze', exact: true }).boundingBox()
     const photoBox = await photo.boundingBox()
     expect(photoBox!.x).toBeGreaterThan(titleBox!.x)
@@ -330,6 +330,8 @@ test('register, assign divisions, start season, enter result, and view division 
     const resetPhoto = visitor.getByRole('button', { name: 'Reset to default' })
     const uploadPhoto = visitor.getByRole('button', { name: 'Upload photo' })
     await expect(uploadPhoto).toHaveCSS('background-image', /linear-gradient/)
+    const uploadBox = await uploadPhoto.boundingBox()
+    expect(uploadBox!.x).toBeLessThan(photoBox!.x)
     await expect(resetPhoto).toHaveCSS('width', await uploadPhoto.evaluate(button => getComputedStyle(button).width))
     await expect(resetPhoto).toHaveCSS('height', await uploadPhoto.evaluate(button => getComputedStyle(button).height))
     await resetPhoto.click()
