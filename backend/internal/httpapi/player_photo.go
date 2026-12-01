@@ -30,15 +30,15 @@ type playerPhotos struct {
 	workers  chan struct{}
 }
 
-func RegisterPlayerPhotoRoutes(mux *http.ServeMux, store playerstats.PhotoStore, requireAdmin func(http.HandlerFunc) http.HandlerFunc) {
+func RegisterPlayerPhotoRoutes(mux *http.ServeMux, store playerstats.PhotoStore) {
 	h := &playerPhotos{store: store, workers: make(chan struct{}, 2)}
 	const path = "/seasons/{seasonID}/players/{playerID}/photo"
 	mux.HandleFunc("GET /api"+path, matchNoStore(h.handle))
 	mux.HandleFunc("PUT /api"+path, matchNoStore(h.handle))
-	mux.HandleFunc("DELETE /api/admin"+path, matchNoStore(requireAdmin(h.handle)))
+	mux.HandleFunc("DELETE /api"+path, matchNoStore(h.handle))
 }
 
-func (h *playerPhotos) allowUpload(now time.Time) bool {
+func (h *playerPhotos) allowUpdate(now time.Time) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if now.Sub(h.window) >= time.Minute {
@@ -59,6 +59,11 @@ func (h *playerPhotos) handle(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if (r.Method == http.MethodPut || r.Method == http.MethodDelete) && !h.allowUpdate(time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "photo_update_limit", "Photo update limit reached. Try again in a minute.")
+		return
+	}
 	var photo []byte
 	var err error
 	switch r.Method {
@@ -75,11 +80,6 @@ func (h *playerPhotos) handle(w http.ResponseWriter, r *http.Request) {
 		default:
 			w.Header().Set("Retry-After", "5")
 			writeError(w, http.StatusTooManyRequests, "upload_busy", "Photo uploads are busy. Try again shortly.")
-			return
-		}
-		if !h.allowUpload(time.Now()) {
-			w.Header().Set("Retry-After", "60")
-			writeError(w, http.StatusTooManyRequests, "upload_limit", "Photo upload limit reached. Try again in a minute.")
 			return
 		}
 		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(15 * time.Second))

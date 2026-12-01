@@ -68,7 +68,7 @@ func main() {
 	httpapi.TournamentHandler{Service: tournamentService, Profiles: playerProfiles}.RegisterRoutes(mux, authHandler.RequireAdmin)
 	httpapi.PlayerDirectoryHandler{Service: playerProfiles}.RegisterRoutes(mux)
 	httpapi.ReturningRegistrationHandler{Profiles: playerProfiles, Registration: registrationService, Tournament: tournamentService}.RegisterRoutes(mux)
-	httpapi.RegisterPlayerPhotoRoutes(mux, identities, authHandler.RequireAdmin)
+	httpapi.RegisterPlayerPhotoRoutes(mux, identities)
 	httpapi.PlayerIdentityHandler{Store: playerProfiles.Identities}.RegisterRoutes(mux, authHandler.RequireAdmin)
 	versionHandler.RegisterRoutes(mux)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {

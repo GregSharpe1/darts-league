@@ -319,24 +319,21 @@ test('register, assign divisions, start season, enter result, and view division 
     await expect(photo).toBeVisible()
     await visitor.setViewportSize({ width: 375, height: 850 })
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expect(visitor.locator('.player-photo-frame')).toHaveCSS('width', '144px')
+    const titleBox = await visitor.getByRole('heading', { name: 'The Freeze', exact: true }).boundingBox()
+    const photoBox = await photo.boundingBox()
+    expect(photoBox!.x).toBeGreaterThan(titleBox!.x)
     await captureScreenshot(visitor, 'player-photo-mobile.png')
-    const denied = await visitor.request.delete('/api/admin' + profile + '/photo')
-    expect(denied.status()).toBe(401)
-
-    await page.goto('/admin')
-    await page.getByRole('link', { name: 'The Freeze (Luke Humphries)' }).click()
-    await expect(page).toHaveURL(new URL('/admin' + profile, page.url()).href)
-    await page.getByRole('button', { name: 'Reset to default' }).click()
-    await captureScreenshot(page, 'player-photo-admin-reset.png')
-    await page.getByRole('button', { name: 'Remove photo' }).click()
-    await expect(page.getByText('Default photo restored.')).toBeVisible()
+    await visitor.getByRole('button', { name: 'Reset to default' }).click()
+    await captureScreenshot(visitor, 'player-photo-public-reset.png')
+    await visitor.getByRole('button', { name: 'Remove photo' }).click()
+    await expect(visitor.getByText('Default photo restored.')).toBeVisible()
     await visitor.reload()
     await expect(visitor.getByLabel('Upload photo')).toBeVisible()
     await expect(photo).toBeHidden()
   } finally {
     await visitor.close()
   }
-
 
   await page.goto('/register')
   await expect(page.getByText(/registration closed/i)).toBeVisible()

@@ -66,7 +66,7 @@ export function PlayerPhoto({ seasonId, playerId, name, admin }: {
     setError('')
     setNotice('')
     try {
-      await request<void>(photo ? `/api${path}` : `/api/admin${path}`, {
+      await request<void>(`/api${path}`, {
         method: photo ? 'PUT' : 'DELETE',
         body: photo,
         headers: photo ? { 'Content-Type': photo.type } : undefined,
@@ -89,12 +89,13 @@ export function PlayerPhoto({ seasonId, playerId, name, admin }: {
         hidden={loaded !== photoUrl} onLoad={() => setLoaded(photoUrl)} onError={() => setFailed(photoUrl)} />}
       {draft && <img src={draft.url} alt="Square photo preview" />}
     </div>
-    {admin ? <>{loaded === photoUrl && !reset && <button className="secondary-button" type="button" onClick={() => { setReset(true); setNotice(''); setError('') }}>Reset to default</button>}
-      {reset && <div className="player-photo-confirm">
-        <p>Remove the profile photo for {name}?</p>
-        <button type="button" disabled={busy} onClick={() => { void save() }}>Remove photo</button>
-        <button className="secondary-button" type="button" disabled={busy} onClick={() => { setReset(false); setError('') }}>Cancel</button>
-      </div>}</> : <>
+    {loaded === photoUrl && !reset && !draft && <button className="secondary-button" type="button" disabled={busy} onClick={() => { setReset(true); setNotice(''); setError('') }}>Reset to default</button>}
+    {reset && <div className="player-photo-confirm">
+      <p>Remove the profile photo for {name}?</p>
+      <button type="button" disabled={busy} onClick={() => { void save() }}>Remove photo</button>
+      <button className="secondary-button" type="button" disabled={busy} onClick={() => { setReset(false); setError('') }}>Cancel</button>
+    </div>}
+    {!admin && !reset && <>
       {draft ? <div className="player-photo-confirm">
         <button type="button" disabled={busy} onClick={() => { void save(draft.photo) }}>Save photo</button>
         <button className="secondary-button" type="button" disabled={busy} onClick={() => { setDraft(null); setError('') }}>Cancel</button>

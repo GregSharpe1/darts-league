@@ -153,21 +153,22 @@
 }
 
 .player-hero-title {
-  flex: 1 1 9rem;
+  flex: 1 1 8rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .player-photo {
   display: grid;
-  justify-items: start;
+  justify-items: end;
   gap: 0.5rem;
   max-width: 12rem;
+  margin-inline-start: auto;
 }
 
 .player-photo-frame {
   position: relative;
-  width: 6rem;
+  width: 9rem;
   aspect-ratio: 1;
   overflow: hidden;
   border: var(--border-panel);

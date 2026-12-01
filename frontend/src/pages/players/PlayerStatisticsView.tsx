@@ -22,12 +22,12 @@ export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly
   return <>
     <div className="player-hero content-panel">
       <div className="player-hero-heading">
-        <PlayerPhoto seasonId={s.season_id} playerId={s.player_id} name={s.preferred_name} admin={admin} />
         <div className="player-hero-title">
           <span className="eyebrow">Season {s.season_id} / 501</span>
           <h1>{s.preferred_name}</h1>
           <p>{admin ? 'Current recorded results in this season.' : 'Revealed results in this season only.'} Missing evidence is never treated as zero.</p>
         </div>
+        <PlayerPhoto seasonId={s.season_id} playerId={s.player_id} name={s.preferred_name} admin={admin} />
       </div>
       <dl className="player-record">
         {([['Played', s.played], ['Won', s.won], ['Lost', s.lost], ['Points', s.points], ['Legs for', s.legs_for], ['Legs against', s.legs_against], ['Leg difference', s.leg_difference]] as const)
