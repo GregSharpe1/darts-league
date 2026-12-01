@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { request } from '../../lib/api'
+import { PlayerAvatar } from './PlayerAvatar'
 import { PhotoCropDialog } from './PhotoCropDialog'
 
 export function PlayerPhoto({ endpoint, name, admin = false }: {
@@ -8,7 +9,6 @@ export function PlayerPhoto({ endpoint, name, admin = false }: {
   const [revision, setRevision] = useState(0)
   const photoUrl = `${endpoint}?v=${revision}`
   const [loaded, setLoaded] = useState('')
-  const [failed, setFailed] = useState('')
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reset, setReset] = useState(false)
@@ -39,11 +39,8 @@ export function PlayerPhoto({ endpoint, name, admin = false }: {
   }
 
   return <>
-    <div className="player-photo-frame">
-      <span className="player-photo-board" aria-hidden="true"><span /></span>
-      {failed !== photoUrl && <img key={photoUrl} src={photoUrl} alt={`${name}'s profile photo`}
-        hidden={loaded !== photoUrl} onLoad={() => setLoaded(photoUrl)} onError={() => setFailed(photoUrl)} />}
-    </div>
+    <PlayerAvatar src={photoUrl} alt={`${name}'s profile photo`} className="player-photo-frame"
+      onLoad={() => setLoaded(photoUrl)} />
     <div className="player-photo-controls">
       <div className="toolbar-actions player-photo-actions">
         {reset ? <>

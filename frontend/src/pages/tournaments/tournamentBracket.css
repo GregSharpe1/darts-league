@@ -82,3 +82,32 @@
   padding-top: 0.25rem;
   border-top: var(--border-panel);
 }
+
+.tournament-bracket-player {
+  align-items: center;
+}
+
+.tournament-bracket-entrants {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.tournament-bracket-entrant,
+.tournament-bracket-winner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tournament-bracket-winner {
+  margin-top: 0.5rem;
+}
+
+.player-avatar.tournament-bracket-avatar {
+  --avatar-board-border: 1px;
+  --avatar-dart-thickness: 2px;
+  --avatar-flight-overhang: 2px;
+  flex: 0 0 2rem;
+  width: 2rem;
+  border-radius: var(--radius-field);
+}

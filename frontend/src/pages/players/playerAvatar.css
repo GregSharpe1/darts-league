@@ -1,0 +1,50 @@
+.player-avatar {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel-small);
+  background: #17181b;
+}
+
+.player-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.player-avatar-board {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: var(--avatar-board-border, 2px) solid #69676a;
+  background:
+    radial-gradient(circle, #ff5b5b 0 8%, #806c67 9% 14%, transparent 15% 46%, #82746f 47% 53%, transparent 54% 72%, #82746f 73% 77%, #161619 78%),
+    repeating-conic-gradient(from 9deg, #252529 0 18deg, #4c494a 18deg 36deg);
+}
+
+.player-avatar-board span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54%;
+  height: var(--avatar-dart-thickness, 4px);
+  transform-origin: 0 center;
+  transform: translateY(-50%) rotate(-45deg);
+  background: linear-gradient(90deg, #f6f1eb 60%, #ff5b5b 60%);
+}
+
+.player-avatar-board span::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--avatar-flight-overhang, 5px)) 0 calc(-1 * var(--avatar-flight-overhang, 5px)) 53%;
+  background: #ff5b5b;
+  clip-path: polygon(0 50%, 48% 0, 100% 0, 83% 50%, 100% 100%, 48% 100%);
+}
+
+.player-avatar .player-avatar-pending {
+  visibility: hidden;
+}
