@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, NavLink, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
 import { ApiError, request } from '../../lib/api'
 import { PlayerPhoto } from './PlayerPhoto'
 
@@ -108,6 +108,10 @@ export function TournamentPlayerPage() {
   const { slug = '', entryId = '' } = useParams()
   const profile = `/api/tournaments/${encodeURIComponent(slug)}/players/${encodeURIComponent(entryId)}`
   const query = usePlacements(`${profile}/placements`)
+  const latestSeason = query.data?.league_seasons?.at(-1)
+  if (latestSeason) {
+    return <Navigate replace to={`/seasons/${latestSeason.season_id}/players/${latestSeason.player_id}`} />
+  }
   return <div className="player-page">
     <header className="player-page-heading"><Link className="text-link" to="/players">Player stats</Link></header>
     {query.isPending ? <p className="content-panel" role="status">Loading player statistics...</p> :
@@ -123,7 +127,6 @@ export function TournamentPlayerPage() {
             <PlayerPhoto key={profile} endpoint={`${profile}/photo`} name={query.data.name} />
           </div>
         </div>
-        {query.data.league_seasons?.length ? <LeagueSeasonNavigation seasons={query.data.league_seasons} /> : null}
         <PlacementSection placements={query.data} />
       </>}
   </div>
