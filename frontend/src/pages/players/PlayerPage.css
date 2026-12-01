@@ -143,3 +143,105 @@
 @media (max-width: 640px) {
   .player-records-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.player-hero-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.player-hero-title {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-photo {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  max-width: 12rem;
+}
+
+.player-photo-frame {
+  position: relative;
+  width: 6rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel-small);
+  background: #17181b;
+}
+
+.player-photo-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.player-photo-board {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 2px solid #69676a;
+  background:
+    radial-gradient(circle, #ff5b5b 0 8%, #806c67 9% 14%, transparent 15% 46%, #82746f 47% 53%, transparent 54% 72%, #82746f 73% 77%, #161619 78%),
+    repeating-conic-gradient(from 9deg, #252529 0 18deg, #4c494a 18deg 36deg);
+}
+
+.player-photo-board span {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 2px);
+  width: 54%;
+  height: 4px;
+  transform-origin: 0 center;
+  transform: rotate(-45deg);
+  background: linear-gradient(90deg, #f6f1eb 60%, #ff5b5b 60%);
+}
+
+.player-photo-board span::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0 -5px 53%;
+  background: #ff5b5b;
+  clip-path: polygon(0 50%, 48% 0, 100% 0, 83% 50%, 100% 100%, 48% 100%);
+}
+
+.player-photo-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 0.8rem;
+  border: var(--border-panel);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+}
+
+.player-photo-picker:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.player-photo-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.player-photo-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.player-photo p {
+  margin: 0;
+}

@@ -57,14 +57,18 @@ func main() {
 	httpapi.NewMatchDetailHandler(league.NewFixtureServiceWithNow(store, now)).RegisterRoutes(mux, authHandler.RequireAdmin)
 	httpapi.NewPlayerStatisticsHandler(resultService).RegisterRoutes(mux, authHandler.RequireAdmin)
 	playerProfiles := playerstats.Service{League: store, Tournament: tournamentStore, Now: now}
-	if persistent, ok := store.(playerstats.IdentityStore); ok {
-		playerProfiles.Identities = persistent
-	} else {
-		playerProfiles.Identities = &playerstats.MemoryIdentities{Source: playerProfiles.IdentityEntries}
+	identities, ok := store.(interface {
+		playerstats.IdentityStore
+		playerstats.PhotoStore
+	})
+	if !ok {
+		identities = &playerstats.MemoryIdentities{Source: playerProfiles.IdentityEntries}
 	}
+	playerProfiles.Identities = identities
 	httpapi.TournamentHandler{Service: tournamentService, Profiles: playerProfiles}.RegisterRoutes(mux, authHandler.RequireAdmin)
 	httpapi.PlayerDirectoryHandler{Service: playerProfiles}.RegisterRoutes(mux)
 	httpapi.ReturningRegistrationHandler{Profiles: playerProfiles, Registration: registrationService, Tournament: tournamentService}.RegisterRoutes(mux)
+	httpapi.RegisterPlayerPhotoRoutes(mux, identities, authHandler.RequireAdmin)
 	httpapi.PlayerIdentityHandler{Store: playerProfiles.Identities}.RegisterRoutes(mux, authHandler.RequireAdmin)
 	versionHandler.RegisterRoutes(mux)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {

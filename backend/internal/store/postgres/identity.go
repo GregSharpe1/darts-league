@@ -123,6 +123,13 @@ func mergeIdentities(ctx context.Context, tx pgx.Tx, keep, retire int64) error {
 			return err
 		}
 	}
+	// Keep the surviving identity's photo, or move the retired one if needed.
+	if _, err := tx.Exec(ctx, `
+		WITH moved AS (DELETE FROM player_profile_photos WHERE identity_id = $2 RETURNING photo)
+		INSERT INTO player_profile_photos (identity_id, photo) SELECT $1, photo FROM moved
+		ON CONFLICT DO NOTHING`, keep, retire); err != nil {
+		return err
+	}
 	// Keep prior decisions to separate either profile from a third person.
 	_, err := tx.Exec(ctx, `
 		WITH moved AS (

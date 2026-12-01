@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom'
 import type { Division, Player } from '../../lib/api'
 import { formatWhen } from '../../lib/api'
 
 export function PlayerRoster({
+  seasonId,
   players,
   divisions,
   canAssign,
@@ -11,6 +13,7 @@ export function PlayerRoster({
   isDeleting,
   isAssigning,
 }: {
+  seasonId: number | undefined
   players: Player[]
   divisions: Division[]
   canAssign: boolean
@@ -27,7 +30,7 @@ export function PlayerRoster({
       {players.map((player) => (
         <li key={player.id}>
           <div>
-            <strong>{player.admin_label}</strong>
+            <strong>{seasonId ? <Link className="text-link" to={`/admin/seasons/${seasonId}/players/${player.id}`}>{player.admin_label}</Link> : player.admin_label}</strong>
             <div className="fixture-meta">Registered {player.registered_at ? formatWhen(player.registered_at) : 'recently'}</div>
             <div className="fixture-meta">
               {player.division_id ? `Assigned to ${divisionNameByID.get(player.division_id) ?? 'division'}` : 'Waitlist / inactive'}

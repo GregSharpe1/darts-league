@@ -43,7 +43,7 @@ async function captureScreenshot(page: Page, fileName: string) {
   await page.screenshot({ path: path.join(screenshotDirectory, fileName), fullPage: true })
 }
 
-test('register, assign divisions, start season, enter result, and view division standings', async ({ page }) => {
+test('register, assign divisions, start season, enter result, and view division standings', async ({ page, browser }) => {
   const leagueName = 'Cardiff Premier League'
   await page.goto('/')
   const brandIcon = page.getByRole('link', { name: 'Go to home page' }).locator('img')
@@ -299,6 +299,44 @@ test('register, assign divisions, start season, enter result, and view division 
   await expect(bestPlacements.getByText('No final league placement yet.')).toBeVisible()
   await expect(bestPlacements.getByText('No recorded tournament finish yet.')).toBeVisible()
   await captureScreenshot(page, 'player-placements.png')
+  const profile = new URL(page.url()).pathname
+  const visitor = await browser.newPage({ baseURL: new URL(page.url()).origin })
+  try {
+    await visitor.goto(profile)
+    const photo = visitor.getByRole('img', { name: "The Freeze's profile photo" })
+    await expect(photo).toBeHidden()
+    await visitor.getByLabel('Upload photo').setInputFiles({
+      name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('invalid image'),
+    })
+    await expect(visitor.getByRole('alert')).toHaveText('This photo could not be opened.')
+    await visitor.getByLabel('Upload photo').setInputFiles(path.resolve(currentDirectory, '../public/favicon.png'))
+    await expect(visitor.getByRole('img', { name: 'Square photo preview' })).toBeVisible()
+    await expect(photo).toBeHidden()
+    await visitor.getByRole('button', { name: 'Save photo' }).click()
+    await expect(visitor.getByText('Profile photo saved.')).toBeVisible()
+    await expect(photo).toHaveJSProperty('naturalWidth', 256)
+    await visitor.reload()
+    await expect(photo).toBeVisible()
+    await visitor.setViewportSize({ width: 375, height: 850 })
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await captureScreenshot(visitor, 'player-photo-mobile.png')
+    const denied = await visitor.request.delete('/api/admin' + profile + '/photo')
+    expect(denied.status()).toBe(401)
+
+    await page.goto('/admin')
+    await page.getByRole('link', { name: 'The Freeze (Luke Humphries)' }).click()
+    await expect(page).toHaveURL(new URL('/admin' + profile, page.url()).href)
+    await page.getByRole('button', { name: 'Reset to default' }).click()
+    await captureScreenshot(page, 'player-photo-admin-reset.png')
+    await page.getByRole('button', { name: 'Remove photo' }).click()
+    await expect(page.getByText('Default photo restored.')).toBeVisible()
+    await visitor.reload()
+    await expect(visitor.getByLabel('Upload photo')).toBeVisible()
+    await expect(photo).toBeHidden()
+  } finally {
+    await visitor.close()
+  }
+
 
   await page.goto('/register')
   await expect(page.getByText(/registration closed/i)).toBeVisible()

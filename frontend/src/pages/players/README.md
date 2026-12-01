@@ -10,9 +10,9 @@ including authentication and lookup failures, have `Cache-Control: no-store`.
 Errors never echo store or source payloads.
 
 The parser rejects malformed identities, metrics, histories, throws, and
-inconsistent coverage. The page refetches on mount/focus and hides old data during
-refetch. It never calculates public reveal eligibility. Historical URLs retain
-their explicit season/player identity; there is no archive browser or name-based
+inconsistent coverage. The page refetches on mount/focus and keeps the photo
+editor mounted during background refetch. The server determines public reveal
+eligibility. Historical URLs retain their explicit season/player identity; there is no archive browser or name-based
 identity resolution. Standings without the additive `player_id` remain readable
 without invented links. Match pages link only returned league player IDs.
 

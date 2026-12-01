@@ -195,6 +195,7 @@ type MemoryIdentities struct {
 	profiles  []IdentityEntry
 	linked    map[int64]int64
 	separated map[IdentityPair]bool
+	photos    map[int64][]byte
 }
 
 func (m *MemoryIdentities) snapshot(ctx context.Context) (IdentitySnapshot, error) {
@@ -282,6 +283,10 @@ func (m *MemoryIdentities) DecideIdentity(ctx context.Context, d IdentityDecisio
 		}
 	}
 	m.linked[key.Right] = key.Left
+	if m.photos[key.Left] == nil && m.photos[key.Right] != nil {
+		m.photos[key.Left] = m.photos[key.Right]
+	}
+	delete(m.photos, key.Right)
 	for previous := range m.separated {
 		if previous.Left == key.Right || previous.Right == key.Right {
 			delete(m.separated, previous)
