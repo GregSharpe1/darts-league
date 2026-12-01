@@ -329,19 +329,29 @@ test('register, assign divisions, start season, enter result, and view division 
       return canvas.toDataURL('image/png').split(',')[1]
     })
     await picker.setInputFiles({ name: 'landscape.png', mimeType: 'image/png', buffer: Buffer.from(testPhoto, 'base64') })
-    const preview = editor.getByRole('img', { name: 'Square photo preview' })
-    await expect(preview).toBeVisible()
+    await expect(editor.getByRole('img', { name: 'Photo to crop' })).toBeVisible()
     await expect(photo).toBeHidden()
-    const zoom = editor.getByRole('slider', { name: 'Zoom' })
-    await zoom.press('End')
-    await expect(zoom).toHaveAttribute('aria-valuetext', '300%')
-    await editor.getByRole('slider', { name: 'Vertical position' }).press('Home')
-    const previewBox = (await preview.boundingBox())!
-    await visitor.mouse.move(previewBox.x + 80, previewBox.y + 80)
+    const frame = editor.getByRole('group', { name: /crop selection area/i })
+    await expect(frame).toBeVisible()
+    const initialFrame = (await frame.boundingBox())!
+    const corner = editor.getByRole('button', { name: /south east drag handle/i })
+    const handle = (await corner.boundingBox())!
+    await visitor.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
     await visitor.mouse.down()
-    await visitor.mouse.move(previewBox.x + 192, previewBox.y + 80, { steps: 5 })
+    await visitor.mouse.move(handle.x + handle.width / 2 - 28, handle.y + handle.height / 2 - 28, { steps: 5 })
     await visitor.mouse.up()
-    expect(await preview.evaluate(canvas => (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(128, 128, 1, 1).data[0])).toBe(255)
+    const resizedFrame = (await frame.boundingBox())!
+    expect(resizedFrame.width).toBeLessThan(initialFrame.width)
+    expect(Math.abs(resizedFrame.width - resizedFrame.height)).toBeLessThan(1)
+    const frameCenter = resizedFrame.x + resizedFrame.width / 2
+    await visitor.mouse.move(frameCenter, resizedFrame.y + resizedFrame.height / 2)
+    await visitor.mouse.down()
+    await visitor.mouse.move(frameCenter - 130, resizedFrame.y + resizedFrame.height / 2, { steps: 5 })
+    await visitor.mouse.up()
+    const movedFrame = (await frame.boundingBox())!
+    expect(movedFrame.x).toBeLessThan(resizedFrame.x)
+    await frame.press('ArrowRight')
+    expect((await frame.boundingBox())!.x).toBeGreaterThan(movedFrame.x)
 
     const savePhoto = editor.getByRole('button', { name: 'Save photo' })
     await expect(savePhoto).toHaveCSS('background-image', /linear-gradient/)
@@ -819,7 +829,7 @@ test('admins open a tournament and manage public entries independently of the le
     const chooser = publicPage.waitForEvent('filechooser')
     await publicPage.getByRole('button', { name: 'Choose photo', exact: true }).click()
     await (await chooser).setFiles(path.resolve(currentDirectory, '../public/favicon.png'))
-    await expect(publicPage.getByRole('img', { name: 'Square photo preview' })).toBeVisible()
+    await expect(publicPage.getByRole('img', { name: 'Photo to crop' })).toBeVisible()
     await publicPage.getByRole('button', { name: 'Save photo' }).click()
     await expect(publicPage.getByText('Profile photo saved.')).toBeVisible()
     await publicPage.reload()

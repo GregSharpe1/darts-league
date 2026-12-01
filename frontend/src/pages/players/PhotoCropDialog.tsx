@@ -1,10 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import ReactCrop, { centerCrop, makeAspectCrop, type PercentCrop } from 'react-image-crop'
+import 'react-image-crop/dist/ReactCrop.css'
 
 const photoSize = 256
 const maxFileBytes = 5 * 1024 * 1024
 const maxPixels = 16_000_000
-const center = 50
-const clamp = (position: number) => Math.min(100, Math.max(0, position))
 
 export function PhotoCropDialog({ onSave, onClose }: {
   readonly onSave: (photo: Blob) => Promise<void>
@@ -12,19 +12,12 @@ export function PhotoCropDialog({ onSave, onClose }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const drag = useRef<{ id: number; clientX: number; clientY: number; x: number; y: number } | null>(null)
+  const image = useRef<HTMLImageElement>(null)
   const titleId = useId()
-  const hintId = useId()
-  const [file, setFile] = useState<File | null>(null)
-  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null)
-  const [zoom, setZoom] = useState(100)
-  const [position, setPosition] = useState({ x: center, y: center })
+  const [source, setSource] = useState('')
+  const [crop, setCrop] = useState<PercentCrop>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const side = bitmap ? Math.min(bitmap.width, bitmap.height) * 100 / zoom : 0
-  const extraX = bitmap ? bitmap.width - side : 0
-  const extraY = bitmap ? bitmap.height - side : 0
 
   useEffect(() => {
     const modal = dialog.current
@@ -33,59 +26,29 @@ export function PhotoCropDialog({ onSave, onClose }: {
   }, [])
 
   useEffect(() => {
-    if (!file) return
-    let active = true
-    let decoded: ImageBitmap | undefined
-    void createImageBitmap(file).then(image => {
-      if (!active) {
-        image.close()
-        return
-      }
-      if (image.width * image.height > maxPixels) {
-        image.close()
-        setError('Choose a photo up to 16 megapixels.')
-        return
-      }
-      decoded = image
-      setBitmap(image)
-    }).catch(() => {
-      if (active) setError('This photo could not be opened.')
-    })
-    return () => {
-      active = false
-      decoded?.close()
-    }
-  }, [file])
+    if (source) return () => URL.revokeObjectURL(source)
+  }, [source])
 
-  useLayoutEffect(() => {
-    if (!bitmap) return
-    const context = canvas.current?.getContext('2d', { alpha: false })
-    if (!context) return
-    context.clearRect(0, 0, photoSize, photoSize)
-    context.drawImage(bitmap, extraX * position.x / 100, extraY * position.y / 100, side, side, 0, 0, photoSize, photoSize)
-  }, [bitmap, extraX, extraY, position, side])
-
-  function selectPhoto(next: File) {
-    setBitmap(null)
-    setZoom(100)
-    setPosition({ x: center, y: center })
+  function selectPhoto(file: File) {
+    setCrop(undefined)
     setError('')
-    if (next.size > maxFileBytes || !['image/jpeg', 'image/png'].includes(next.type)) {
-      setFile(null)
+    if (file.size > maxFileBytes || !['image/jpeg', 'image/png'].includes(file.type)) {
+      setSource('')
       setError('Choose a JPEG or PNG photo under 5 MB.')
       return
     }
-    setFile(next)
+    setSource(URL.createObjectURL(file))
   }
 
-  function moveImage(event: PointerEvent<HTMLCanvasElement>) {
-    const start = drag.current
-    if (!start || start.id !== event.pointerId) return
-    const { width } = event.currentTarget.getBoundingClientRect()
-    setPosition({
-      x: extraX ? clamp(start.x - (event.clientX - start.clientX) * side * 100 / (width * extraX)) : start.x,
-      y: extraY ? clamp(start.y - (event.clientY - start.clientY) * side * 100 / (width * extraY)) : start.y,
-    })
+  function prepareCrop(photo: HTMLImageElement) {
+    const { naturalWidth: width, naturalHeight: height } = photo
+    if (!width || !height || width * height > maxPixels) {
+      setSource('')
+      setError('Choose a photo up to 16 megapixels.')
+      return
+    }
+    const size = Math.min(width, height) * 0.8
+    setCrop(centerCrop(makeAspectCrop({ unit: '%', width: size * 100 / width }, 1, width, height), width, height))
   }
 
   function dismiss() {
@@ -94,14 +57,21 @@ export function PhotoCropDialog({ onSave, onClose }: {
   }
 
   async function save() {
-    const preview = canvas.current
-    if (!preview || busy) return
+    const photo = image.current
+    if (!photo || !crop?.width || !crop.height || busy) return
     setBusy(true)
     setError('')
     try {
-      const photo = await new Promise<Blob | null>(resolve => preview.toBlob(resolve, 'image/jpeg', 0.94))
-      if (!photo) throw new Error('The crop could not be saved.')
-      await onSave(photo)
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = photoSize
+      const context = canvas.getContext('2d', { alpha: false })
+      if (!context) throw new Error('The crop could not be saved.')
+      const { naturalWidth: width, naturalHeight: height } = photo
+      context.drawImage(photo, crop.x * width / 100, crop.y * height / 100,
+        crop.width * width / 100, crop.height * height / 100, 0, 0, photoSize, photoSize)
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94))
+      if (!blob) throw new Error('The crop could not be saved.')
+      await onSave(blob)
       dismiss()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The profile photo could not be updated.')
@@ -114,44 +84,30 @@ export function PhotoCropDialog({ onSave, onClose }: {
     onCancel={event => { event.preventDefault(); if (!busy) dismiss() }}>
     <h2 id={titleId}>Crop profile photo</h2>
     <div className="toolbar-actions">
-      <button className={bitmap ? 'secondary-button' : undefined} type="button" disabled={busy}
-        onClick={() => picker.current?.click()}>{bitmap ? 'Choose another photo' : 'Choose photo'}</button>
+      <button className={crop ? 'secondary-button' : undefined} type="button" disabled={busy}
+        onClick={() => picker.current?.click()}>{crop ? 'Choose another photo' : 'Choose photo'}</button>
       <input ref={picker} type="file" accept="image/jpeg,image/png" hidden onChange={event => {
-        const next = event.currentTarget.files?.[0]
+        const file = event.currentTarget.files?.[0]
         event.currentTarget.value = ''
-        if (next) selectPhoto(next)
+        if (file) selectPhoto(file)
       }} />
     </div>
-    {bitmap ? <>
-      <p id={hintId}>Drag the photo or use the sliders to adjust the square crop.</p>
+    {source && <>
+      <p>Drag the frame to move it. Drag a corner to resize.</p>
       <div className="player-photo-crop">
-        <canvas ref={canvas} width={photoSize} height={photoSize} role="img" aria-label="Square photo preview" aria-describedby={hintId}
-          onPointerDown={event => {
-            if (busy || event.button !== 0 || !event.isPrimary) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            drag.current = { id: event.pointerId, clientX: event.clientX, clientY: event.clientY, ...position }
-          }}
-          onPointerMove={moveImage}
-          onLostPointerCapture={() => { drag.current = null }} />
-        <div className="player-photo-sliders">
-          <label>Zoom
-            <input type="range" min={100} max={300} step={5} value={zoom} aria-valuetext={`${zoom}%`} disabled={busy}
-              onChange={event => setZoom(event.currentTarget.valueAsNumber)} />
-          </label>
-          <label>Horizontal position
-            <input type="range" min={0} max={100} value={position.x} disabled={busy || extraX === 0}
-              onChange={event => setPosition({ ...position, x: event.currentTarget.valueAsNumber })} />
-          </label>
-          <label>Vertical position
-            <input type="range" min={0} max={100} value={position.y} disabled={busy || extraY === 0}
-              onChange={event => setPosition({ ...position, y: event.currentTarget.valueAsNumber })} />
-          </label>
-        </div>
+        <ReactCrop key={source} crop={crop} aspect={1} keepSelection ruleOfThirds disabled={busy}
+          onChange={(_, percentCrop) => setCrop(percentCrop)}>
+          <img ref={image} src={source} alt="Photo to crop"
+            onLoad={event => prepareCrop(event.currentTarget)} onError={() => {
+              setSource('')
+              setError('This photo could not be opened.')
+            }} />
+        </ReactCrop>
       </div>
-    </> : file && !error ? <p role="status">Opening photo...</p> : null}
+    </>}
     {error && <p role="alert">{error}</p>}
     <div className="toolbar-actions player-photo-dialog-actions">
-      <button type="button" disabled={!bitmap || busy} onClick={() => { void save() }}>{busy ? 'Saving...' : 'Save photo'}</button>
+      <button type="button" disabled={!crop?.width || !crop.height || busy} onClick={() => { void save() }}>{busy ? 'Saving...' : 'Save photo'}</button>
       <button className="secondary-button" type="button" disabled={busy} onClick={dismiss}>Cancel</button>
     </div>
   </dialog>

@@ -275,36 +275,25 @@
 
 .player-photo-crop {
   display: grid;
-  grid-template-columns: minmax(0, 256px) minmax(8rem, 1fr);
-  align-items: center;
-  gap: 1rem;
+  justify-items: center;
 }
 
-.player-photo-crop canvas {
+.player-photo-crop .ReactCrop {
+  max-width: 100%;
+  --rc-drag-handle-size: 14px;
+  --rc-drag-handle-bg-colour: var(--color-text);
+  --rc-focus-color: var(--color-accent);
+}
+
+.player-photo-crop .ReactCrop__crop-selection {
+  animation: none;
+}
+
+.player-photo-crop img {
   display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--radius-field);
-  background: var(--color-bg);
-  touch-action: none;
-  cursor: grab;
-}
-
-.player-photo-crop canvas:active {
-  cursor: grabbing;
-}
-
-.player-photo-sliders,
-.player-photo-sliders label {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.player-photo-sliders input {
-  width: 100%;
-  min-height: 1.5rem;
-  margin: 0;
-  accent-color: var(--color-accent);
+  max-width: 100%;
+  max-height: min(24rem, 48dvh);
+  object-fit: contain;
 }
 
 .player-photo-dialog .toolbar-actions button {
@@ -313,15 +302,4 @@
 
 .player-photo-dialog-actions {
   justify-content: flex-end;
-}
-
-@media (max-width: 560px) {
-  .player-photo-crop {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .player-photo-crop canvas {
-    justify-self: center;
-    max-width: min(256px, 42dvh);
-  }
 }
