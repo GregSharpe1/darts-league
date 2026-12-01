@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PlayerStatistics } from '../../lib/playerStatistics'
+import { PlayerDisplayName } from './PlayerPlacements'
+import { PlayerPhoto } from './PlayerPhoto'
 import { PlayerThrows } from './PlayerThrows'
 
 function Metric({ label, value, known, total, note }: {
@@ -20,8 +22,15 @@ export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly
     s.checkout_attempts === 0 ? '0 / 0 - no attempts' : `${s.checkout_hits} / ${s.checkout_attempts} (${s.checkout_percentage?.toFixed(1)}%)`
   return <>
     <div className="player-hero content-panel">
-      <div><span className="eyebrow">Season {s.season_id} / 501</span><h1>{s.preferred_name}</h1>
-        <p>{admin ? 'Current recorded results in this season.' : 'Revealed results in this season only.'} Missing evidence is never treated as zero.</p></div>
+      <div className="player-hero-heading">
+        <div className="player-hero-title">
+          <span className="eyebrow">Season {s.season_id} / 501</span>
+          <h1>{s.preferred_name}</h1>
+          <PlayerDisplayName name={s.preferred_name} displayName={s.display_name} />
+          <p>{admin ? 'Current recorded results in this season.' : 'Revealed results in this season only.'} Missing evidence is never treated as zero.</p>
+        </div>
+        <PlayerPhoto endpoint={`/api/seasons/${s.season_id}/players/${s.player_id}/photo`} name={s.preferred_name} admin={admin} />
+      </div>
       <dl className="player-record">
         {([['Played', s.played], ['Won', s.won], ['Lost', s.lost], ['Points', s.points], ['Legs for', s.legs_for], ['Legs against', s.legs_against], ['Leg difference', s.leg_difference]] as const)
           .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}

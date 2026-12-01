@@ -10,6 +10,7 @@ type PlayerStatistics struct {
 	SchemaVersion             string                   `json:"schema_version"`
 	SeasonID                  int64                    `json:"season_id"`
 	PlayerID                  int64                    `json:"player_id"`
+	DisplayName               string                   `json:"display_name,omitempty"`
 	PreferredName             string                   `json:"preferred_name"`
 	Played                    int                      `json:"played"`
 	Won                       int                      `json:"won"`

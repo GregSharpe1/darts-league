@@ -75,6 +75,7 @@ export function parsePlayerStatistics(value: unknown) {
   if (typeof s.leg_difference !== 'number' || !Number.isSafeInteger(s.leg_difference)) return invalid()
   const result = {
     season_id: id(s.season_id), player_id: id(s.player_id), preferred_name: text(s.preferred_name),
+    display_name: s.display_name === undefined ? undefined : text(s.display_name),
     played: integer(s.played), won: integer(s.won), lost: integer(s.lost), legs_for: integer(s.legs_for), legs_against: integer(s.legs_against),
     leg_difference: s.leg_difference, points: integer(s.points), match_average_mean: nullable(s.match_average_mean, 180),
     dart_weighted_average: nullable(s.dart_weighted_average, 180), first_nine_match_average_mean: nullable(s.first_nine_match_average_mean, 180),

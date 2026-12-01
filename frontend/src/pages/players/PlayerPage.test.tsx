@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import fixture from '../../lib/playerStatistics.fixture.json'
 import { PlayerPage } from './PlayerPage'
+import { TournamentPlayerPage } from './PlayerPlacements'
 import { MatchPage } from '../matches/MatchPage'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -175,4 +176,21 @@ it('refetches current values when revisiting after a result edit', async () => {
   expect(await screen.findByText('55.00')).toBeInTheDocument()
   expect(screen.queryByText('42.50')).not.toBeInTheDocument()
   expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+
+function RoutePath() {
+  return <span>{useLocation().pathname}</span>
+}
+
+it('opens the most recent linked league season from a tournament player URL', async () => {
+  respond(fixture)
+  const client = new QueryClient()
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/players/tournaments/city-cup/3']}>
+    <Routes>
+      <Route path="/players/tournaments/:slug/:entryId" element={<TournamentPlayerPage />} />
+      <Route path="/seasons/:seasonId/players/:playerId" element={<RoutePath />} />
+    </Routes>
+  </MemoryRouter></QueryClientProvider>)
+  expect(await screen.findByText('/seasons/2/players/7')).toBeInTheDocument()
 })

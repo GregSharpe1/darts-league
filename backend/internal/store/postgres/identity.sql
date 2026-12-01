@@ -31,3 +31,8 @@ CREATE TABLE IF NOT EXISTS signup_player_profiles (
     display_name_normalized TEXT NOT NULL UNIQUE,
     nickname TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS player_profile_photos (
+    identity_id BIGINT PRIMARY KEY,
+    photo BYTEA NOT NULL
+);

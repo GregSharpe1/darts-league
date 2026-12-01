@@ -13,7 +13,7 @@ import (
 func (b Bracket) ResolvePublishedEntries(entries []Entry) {
 	ids := make(map[string]int64, len(entries))
 	for _, entry := range entries {
-		label := entry.preferredName()
+		label := entry.PreferredName()
 		if _, exists := ids[label]; exists {
 			ids[label] = 0
 		} else {

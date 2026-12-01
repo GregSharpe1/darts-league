@@ -43,7 +43,7 @@ async function captureScreenshot(page: Page, fileName: string) {
   await page.screenshot({ path: path.join(screenshotDirectory, fileName), fullPage: true })
 }
 
-test('register, assign divisions, start season, enter result, and view division standings', async ({ page }) => {
+test('register, assign divisions, start season, enter result, and view division standings', async ({ page, browser }) => {
   const leagueName = 'Cardiff Premier League'
   await page.goto('/')
   const brandIcon = page.getByRole('link', { name: 'Go to home page' }).locator('img')
@@ -295,10 +295,103 @@ test('register, assign divisions, start season, enter result, and view division 
   await playerSearch.fill('freeze')
   await page.getByRole('link', { name: /The Freeze/ }).click()
   await expect(page.getByRole('heading', { name: 'The Freeze', exact: true })).toBeVisible()
+  await expect(page.locator('.player-display-name')).toHaveText('Luke Humphries')
   const bestPlacements = page.getByRole('region', { name: 'Best placements' })
   await expect(bestPlacements.getByText('No final league placement yet.')).toBeVisible()
   await expect(bestPlacements.getByText('No recorded tournament finish yet.')).toBeVisible()
   await captureScreenshot(page, 'player-placements.png')
+  const profile = new URL(page.url()).pathname
+  const visitor = await browser.newPage({ baseURL: new URL(page.url()).origin })
+  try {
+    await visitor.goto(profile)
+    const photo = visitor.getByRole('img', { name: "The Freeze's profile photo" })
+    await expect(photo).toBeHidden()
+    const editor = visitor.getByRole('dialog', { name: 'Crop profile photo' })
+    await visitor.getByRole('button', { name: 'Upload photo' }).click()
+    await expect(editor).toBeVisible()
+    await visitor.keyboard.press('Escape')
+    await expect(editor).toBeHidden()
+    await expect(visitor.getByRole('button', { name: 'Upload photo' })).toBeFocused()
+    await visitor.getByRole('button', { name: 'Upload photo' }).click()
+    const picker = editor.locator('input[type=file]')
+    await picker.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('invalid image') })
+    await expect(editor.getByRole('alert')).toHaveText('This photo could not be opened.')
+
+    const testPhoto = await visitor.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 480
+      canvas.height = 240
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#ff0000'
+      ctx.fillRect(0, 0, 240, 240)
+      ctx.fillStyle = '#0000ff'
+      ctx.fillRect(240, 0, 240, 240)
+      return canvas.toDataURL('image/png').split(',')[1]
+    })
+    await picker.setInputFiles({ name: 'landscape.png', mimeType: 'image/png', buffer: Buffer.from(testPhoto, 'base64') })
+    await expect(editor.getByRole('img', { name: 'Photo to crop' })).toBeVisible()
+    await expect(photo).toBeHidden()
+    const frame = editor.getByRole('group', { name: /crop selection area/i })
+    await expect(frame).toBeVisible()
+    const initialFrame = (await frame.boundingBox())!
+    const corner = editor.getByRole('button', { name: /south east drag handle/i })
+    const handle = (await corner.boundingBox())!
+    await visitor.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+    await visitor.mouse.down()
+    await visitor.mouse.move(handle.x + handle.width / 2 - 28, handle.y + handle.height / 2 - 28, { steps: 5 })
+    await visitor.mouse.up()
+    const resizedFrame = (await frame.boundingBox())!
+    expect(resizedFrame.width).toBeLessThan(initialFrame.width)
+    expect(Math.abs(resizedFrame.width - resizedFrame.height)).toBeLessThan(1)
+    const frameCenter = resizedFrame.x + resizedFrame.width / 2
+    await visitor.mouse.move(frameCenter, resizedFrame.y + resizedFrame.height / 2)
+    await visitor.mouse.down()
+    await visitor.mouse.move(frameCenter - 130, resizedFrame.y + resizedFrame.height / 2, { steps: 5 })
+    await visitor.mouse.up()
+    const movedFrame = (await frame.boundingBox())!
+    expect(movedFrame.x).toBeLessThan(resizedFrame.x)
+    await frame.press('ArrowRight')
+    expect((await frame.boundingBox())!.x).toBeGreaterThan(movedFrame.x)
+
+    const savePhoto = editor.getByRole('button', { name: 'Save photo' })
+    await expect(savePhoto).toHaveCSS('background-image', /linear-gradient/)
+    await expect(editor.getByRole('button', { name: 'Cancel' })).toHaveCSS('height', await savePhoto.evaluate(button => getComputedStyle(button).height))
+    await savePhoto.click()
+    await expect(editor).toBeHidden()
+    await expect(visitor.getByText('Profile photo saved.')).toBeVisible()
+    await expect(photo).toHaveJSProperty('naturalWidth', 256)
+    expect(await photo.evaluate(image => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image as HTMLImageElement, 0, 0)
+      return ctx.getImageData(128, 128, 1, 1).data[0]
+    })).toBeGreaterThan(245)
+    await visitor.reload()
+    await expect(photo).toBeVisible()
+    await visitor.setViewportSize({ width: 375, height: 850 })
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expect(visitor.locator('.player-photo-frame')).toHaveCSS('width', '165px')
+    const titleBox = await visitor.getByRole('heading', { name: 'The Freeze', exact: true }).boundingBox()
+    const photoBox = await photo.boundingBox()
+    expect(photoBox!.x).toBeGreaterThan(titleBox!.x)
+    await captureScreenshot(visitor, 'player-photo-mobile.png')
+    const resetPhoto = visitor.getByRole('button', { name: 'Reset to default' })
+    const uploadPhoto = visitor.getByRole('button', { name: 'Upload photo' })
+    await expect(uploadPhoto).toHaveCSS('background-image', /linear-gradient/)
+    const uploadBox = await uploadPhoto.boundingBox()
+    expect(uploadBox!.x).toBeLessThan(photoBox!.x)
+    await expect(resetPhoto).toHaveCSS('width', await uploadPhoto.evaluate(button => getComputedStyle(button).width))
+    await expect(resetPhoto).toHaveCSS('height', await uploadPhoto.evaluate(button => getComputedStyle(button).height))
+    await resetPhoto.click()
+    await captureScreenshot(visitor, 'player-photo-public-reset.png')
+    await visitor.getByRole('button', { name: 'Remove photo' }).click()
+    await expect(visitor.getByText('Default photo restored.')).toBeVisible()
+    await visitor.reload()
+    await expect(visitor.getByRole('button', { name: 'Upload photo' })).toBeVisible()
+    await expect(photo).toBeHidden()
+  } finally {
+    await visitor.close()
+  }
 
   await page.goto('/register')
   await expect(page.getByText(/registration closed/i)).toBeVisible()
@@ -725,10 +818,35 @@ test('admins open a tournament and manage public entries independently of the le
     await expect(signupLink).toHaveCount(0)
     await directory.getByRole('link', { name: `View bracket for ${eventName}`, exact: true }).click()
     await expect(publicPage.getByRole('heading', { name: 'Knockout bracket' })).toBeVisible()
-    await publicPage.goto('/players?q=Sharp')
-    await publicPage.getByRole('link', { name: /Sharp Shot/ }).click()
+    const bracket = publicPage.getByRole('region', { name: 'Knockout rounds' })
+    await expect(bracket.getByRole('link', { name: 'Alex Morgan', exact: true }).first()).toBeVisible()
+    const sharpShot = bracket.getByRole('link', { name: 'Sharp Shot', exact: true }).first()
+    await expect(sharpShot.locator('.player-avatar-board')).toBeVisible()
+    await expect(sharpShot.locator('img')).toHaveCount(0)
+    await sharpShot.click()
     await expect(publicPage.getByRole('heading', { name: 'Sharp Shot' })).toBeVisible()
+    await expect(publicPage.locator('.player-display-name')).toHaveText('Maya Evans')
     await expect(publicPage.getByRole('region', { name: 'Best placements' })).toBeVisible()
+    const uploadPhoto = publicPage.getByRole('button', { name: 'Upload photo' })
+    await uploadPhoto.click()
+    const chooser = publicPage.waitForEvent('filechooser')
+    await publicPage.getByRole('button', { name: 'Choose photo', exact: true }).click()
+    await (await chooser).setFiles(path.resolve(currentDirectory, '../public/favicon.png'))
+    await expect(publicPage.getByRole('img', { name: 'Photo to crop' })).toBeVisible()
+    await publicPage.getByRole('button', { name: 'Save photo' }).click()
+    await expect(publicPage.getByText('Profile photo saved.')).toBeVisible()
+    await publicPage.reload()
+    await expect(publicPage.getByRole('img', { name: "Sharp Shot's profile photo" })).toBeVisible()
+    await captureScreenshot(publicPage, 'tournament-player-profile.png')
+    await publicPage.goto(eventPath)
+    await expect(sharpShot.locator('img')).toHaveJSProperty('naturalWidth', 256)
+    await expect(sharpShot.locator('img')).toHaveAttribute('alt', '')
+    await expect(sharpShot.locator('.tournament-bracket-avatar')).toHaveCSS('width', '36px')
+    await captureScreenshot(publicPage, 'tournament-bracket-avatar.png')
+    await sharpShot.click()
+    await publicPage.getByRole('button', { name: 'Reset to default' }).click()
+    await publicPage.getByRole('button', { name: 'Remove photo' }).click()
+    await expect(publicPage.getByText('Default photo restored.')).toBeVisible()
     const leagueAfter = await (await page.request.get('/api/season')).json()
     expect(leagueAfter).toEqual(leagueBefore)
 
@@ -956,6 +1074,22 @@ test('two public entrants can register together in a manual doubles tournament',
     })
     expect(team.status()).toBe(409)
     expect((await publicPage.request.post(`/api/tournaments/${randomSlug}/entries`, { data: { display_name: 'Solo Entrant' } })).status()).toBe(201)
+
+    expect((await page.request.put(`/api/admin/tournaments/${slug}/registration`, { data: { registration_open: false } })).ok()).toBe(true)
+    expect((await page.request.post(`/api/admin/tournaments/${slug}/start`)).ok()).toBe(true)
+    await publicPage.goto(`/tournaments/${slug}`)
+    const knockout = publicPage.getByRole('region', { name: 'Knockout rounds' })
+    const firstPlayer = knockout.getByRole('link', { name: 'Alex Taylor', exact: true })
+    const secondPlayer = knockout.getByRole('link', { name: 'Bullseye', exact: true })
+    await expect(firstPlayer).toBeVisible()
+    await expect(secondPlayer).toBeVisible()
+    expect(await firstPlayer.getAttribute('href')).not.toBe(await secondPlayer.getAttribute('href'))
+    await expect(firstPlayer.locator('.tournament-bracket-avatar')).toBeVisible()
+    await expect(secondPlayer.locator('.tournament-bracket-avatar')).toBeVisible()
+    await captureScreenshot(publicPage, 'tournament-doubles-bracket-links.png')
+    await secondPlayer.click()
+    await expect(publicPage.locator('.player-display-name')).toHaveText('Beth Parks')
+
   } finally {
     await publicPage.close()
   }

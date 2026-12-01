@@ -70,6 +70,7 @@ export function AdminPage() {
 
   const roster = playersQuery.data && playersQuery.data.length > 0 ? (
     <PlayerRoster
+      seasonId={season?.id}
       players={playersQuery.data}
       divisions={divisionsQuery.data ?? []}
       canAssign={Boolean(season?.can_assign_players)}

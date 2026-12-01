@@ -143,3 +143,120 @@
 @media (max-width: 640px) {
   .player-records-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.player-hero-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  gap: 0.75rem 1rem;
+  align-items: start;
+  margin-bottom: 1rem;
+}
+
+.player-display-name { font-weight: 600; }
+
+.player-hero-title {
+  grid-column: 1;
+  grid-row: 1;
+  overflow-wrap: anywhere;
+}
+
+.player-photo-frame {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 13rem;
+}
+
+.player-photo-controls {
+  grid-column: 1;
+  grid-row: 2;
+  overflow-wrap: anywhere;
+}
+
+.player-photo-actions {
+  gap: 0.5rem;
+}
+
+.player-photo-actions:empty {
+  display: none;
+}
+
+.player-photo-actions button {
+  width: 9rem;
+  max-width: 100%;
+  padding: 0.45rem 0.5rem;
+}
+
+.player-photo-actions p {
+  flex-basis: 100%;
+}
+
+.player-photo-controls > p {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .player-page .player-hero-title h1 {
+    font-size: clamp(1.5rem, 6.5vw, 2.5rem);
+    line-height: 1.1;
+  }
+
+  .player-photo-frame {
+    grid-row: 1;
+    width: clamp(9.25rem, 44vw, 11rem);
+  }
+
+  .player-photo-controls {
+    grid-column: 1 / -1;
+  }
+}
+
+.player-photo-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  overflow: auto;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.player-photo-dialog::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+
+.player-photo-dialog > * + * {
+  margin-top: 0.75rem;
+}
+
+.player-photo-crop {
+  display: grid;
+  justify-items: center;
+}
+
+.player-photo-crop .ReactCrop {
+  max-width: 100%;
+  --rc-drag-handle-size: 14px;
+  --rc-drag-handle-bg-colour: var(--color-text);
+  --rc-focus-color: var(--color-accent);
+}
+
+.player-photo-crop .ReactCrop__crop-selection {
+  animation: none;
+}
+
+.player-photo-crop img {
+  display: block;
+  max-width: 100%;
+  max-height: min(24rem, 48dvh);
+  object-fit: contain;
+}
+
+.player-photo-dialog .toolbar-actions button {
+  padding: 0.45rem 0.9rem;
+}
+
+.player-photo-dialog-actions {
+  justify-content: flex-end;
+}

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, NavLink, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
 import { ApiError, request } from '../../lib/api'
+import { PlayerPhoto } from './PlayerPhoto'
 
 type Placement = {
   position: number
@@ -18,6 +19,7 @@ type LeagueSeason = {
 
 type Placements = {
   name: string
+  display_name?: string
   league: Placement | null
   tournament: Placement | null
   tournament_formats?: Partial<Record<'singles' | 'doubles', Placement | null>>
@@ -97,17 +99,34 @@ export function LeaguePlayerPlacements({ seasonId, playerId, admin }: { seasonId
   </>
 }
 
+export function PlayerDisplayName({ name, displayName }: { name: string; displayName?: string }) {
+  if (!displayName || name.toLowerCase() === displayName.toLowerCase()) return null
+  return <p className="player-display-name">{displayName}</p>
+}
+
 export function TournamentPlayerPage() {
   const { slug = '', entryId = '' } = useParams()
-  const query = usePlacements(`/api/tournaments/${encodeURIComponent(slug)}/players/${encodeURIComponent(entryId)}/placements`)
+  const profile = `/api/tournaments/${encodeURIComponent(slug)}/players/${encodeURIComponent(entryId)}`
+  const query = usePlacements(`${profile}/placements`)
+  const latestSeason = query.data?.league_seasons?.at(-1)
+  if (latestSeason) {
+    return <Navigate replace to={`/seasons/${latestSeason.season_id}/players/${latestSeason.player_id}`} />
+  }
   return <div className="player-page">
     <header className="player-page-heading"><Link className="text-link" to="/players">Player stats</Link></header>
     {query.isPending ? <p className="content-panel" role="status">Loading player statistics...</p> :
       query.isError ? <div className="content-panel" role="status">
         <h1>{query.error instanceof ApiError && query.error.status === 404 ? 'Player not found' : 'Player statistics unavailable'}</h1>
       </div> : <>
-        <div className="player-hero content-panel"><h1>{query.data.name}</h1></div>
-        {query.data.league_seasons?.length ? <LeagueSeasonNavigation seasons={query.data.league_seasons} /> : null}
+        <div className="player-hero content-panel">
+          <div className="player-hero-heading">
+            <div className="player-hero-title">
+              <h1>{query.data.name}</h1>
+              <PlayerDisplayName name={query.data.name} displayName={query.data.display_name} />
+            </div>
+            <PlayerPhoto key={profile} endpoint={`${profile}/photo`} name={query.data.name} />
+          </div>
+        </div>
         <PlacementSection placements={query.data} />
       </>}
   </div>

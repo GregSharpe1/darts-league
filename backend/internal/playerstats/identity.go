@@ -18,6 +18,7 @@ var (
 )
 
 type IdentityEntry struct {
+	Published           bool   `json:"-"`
 	RequestedIdentityID int64  `json:"-"`
 	IdentityID          int64  `json:"identity_id"`
 	Kind                string `json:"kind"`
@@ -195,6 +196,7 @@ type MemoryIdentities struct {
 	profiles  []IdentityEntry
 	linked    map[int64]int64
 	separated map[IdentityPair]bool
+	photos    map[int64][]byte
 }
 
 func (m *MemoryIdentities) snapshot(ctx context.Context) (IdentitySnapshot, error) {
@@ -282,6 +284,10 @@ func (m *MemoryIdentities) DecideIdentity(ctx context.Context, d IdentityDecisio
 		}
 	}
 	m.linked[key.Right] = key.Left
+	if m.photos[key.Left] == nil && m.photos[key.Right] != nil {
+		m.photos[key.Left] = m.photos[key.Right]
+	}
+	delete(m.photos, key.Right)
 	for previous := range m.separated {
 		if previous.Left == key.Right || previous.Right == key.Right {
 			delete(m.separated, previous)
@@ -322,7 +328,7 @@ func (s Service) IdentityEntries(ctx context.Context) ([]IdentityEntry, error) {
 			return nil, err
 		}
 		for _, entry := range roster {
-			entries = append(entries, IdentityEntry{Kind: "tournament", EntryID: entry.ID, IdentityID: entry.ReturningIdentityID, Scope: event.Slug, Competition: event.Name, DisplayName: entry.DisplayName, Nickname: strings.TrimSpace(entry.Nickname)})
+			entries = append(entries, IdentityEntry{Kind: "tournament", Published: len(event.Bracket) > 0, EntryID: entry.ID, IdentityID: entry.ReturningIdentityID, Scope: event.Slug, Competition: event.Name, DisplayName: entry.DisplayName, Nickname: strings.TrimSpace(entry.Nickname)})
 		}
 	}
 	return entries, nil

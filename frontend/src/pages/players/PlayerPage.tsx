@@ -19,7 +19,7 @@ export function PlayerPage({ admin = false }: { readonly admin?: boolean }) {
       <span className="eyebrow">{admin ? 'Admin player view' : 'Player season statistics'} / Season {seasonId}</span>
       <Link className="text-link" to={admin ? '/admin' : '/players'}>{admin ? 'Admin home' : 'Player stats'}</Link>
     </header>
-    {query.isPending || query.isFetching ? <div className="content-panel" role="status">Loading player statistics...</div> :
+    {query.isPending ? <div className="content-panel" role="status">Loading player statistics...</div> :
       query.isError ? <div className="content-panel" role="status">
         <h1>{status === 404 ? 'Player not found in this season.' : status === 401 ? 'Admin login required' : 'Player statistics unavailable'}</h1>
         {status === 401 ? <Link className="text-link" to="/admin">Admin login</Link> : status === 404 ? <p>Check the season and player link.</p> :

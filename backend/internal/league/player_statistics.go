@@ -44,9 +44,13 @@ func (s ResultService) readPlayerStatistics(ctx context.Context, seasonID, playe
 	if err != nil {
 		return PlayerStatistics{}, err
 	}
+	var displayName string
 	names := make(map[int64]string, len(players))
 	for _, p := range players {
 		names[p.ID] = p.PreferredName()
+		if p.ID == playerID {
+			displayName = p.DisplayName
+		}
 	}
 	name, found := names[playerID]
 	if !found {
@@ -73,7 +77,7 @@ func (s ResultService) readPlayerStatistics(ctx context.Context, seasonID, playe
 	if public {
 		visible = publicStatisticsFixtures(fixtures, now, loc)
 	}
-	got := PlayerStatistics{SchemaVersion: "autodarts.api.v1", SeasonID: seasonID, PlayerID: playerID, PreferredName: name, History: []PlayerStatisticsMatch{}, Throws: []PlayerStatisticsThrow{}}
+	got := PlayerStatistics{SchemaVersion: "autodarts.api.v1", SeasonID: seasonID, PlayerID: playerID, PreferredName: name, DisplayName: displayName, History: []PlayerStatisticsMatch{}, Throws: []PlayerStatisticsThrow{}}
 	acc := playerStatisticsAccumulator{result: &got}
 	for _, f := range fixtures {
 		if f.SeasonID != seasonID || (f.PlayerOneID != playerID && f.PlayerTwoID != playerID) || (public && !visible[f.ID]) {

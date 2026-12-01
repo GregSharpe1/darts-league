@@ -74,7 +74,7 @@ func buildBracket(entries []Entry) Bracket {
 			continue
 		}
 		entry := entries[seed]
-		slots[i] = BracketSlot{Player: entry.preferredName(), EntryID: entry.ID}
+		slots[i] = BracketSlot{Player: entry.PreferredName(), EntryID: entry.ID}
 	}
 
 	var rounds Bracket
@@ -101,7 +101,7 @@ func buildBracket(entries []Entry) Bracket {
 	return rounds
 }
 
-func (e Entry) preferredName() string {
+func (e Entry) PreferredName() string {
 	if e.Nickname != "" {
 		return e.Nickname
 	}
