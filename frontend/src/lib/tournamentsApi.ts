@@ -19,6 +19,7 @@ export type Tournament = TournamentMatchFormat & {
   pairing?: TournamentPairing
   pairs?: TournamentPair[]
   bracket?: BracketMatch[][]
+  bracket_teams?: Record<number, [BracketPlayer, BracketPlayer]>
 }
 
 export type TournamentSummary = Pick<Tournament, 'slug' | 'name' | 'starts_on' | 'ends_on' | 'registration_open' | 'pairing'> & {
@@ -26,6 +27,7 @@ export type TournamentSummary = Pick<Tournament, 'slug' | 'name' | 'starts_on' |
   finished?: boolean
 }
 
+export type BracketPlayer = { entry_id: number; name: string }
 export type BracketSlot = { player?: string; entry_id?: number; winner_of?: number; bye?: true }
 export type BracketMatch = { number: number; winner_id?: number; legs?: [number, number]; slots: [BracketSlot, BracketSlot] }
 

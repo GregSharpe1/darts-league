@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/greg/darts-league/backend/internal/league"
@@ -46,6 +45,7 @@ type LeagueSeasonLink struct {
 }
 
 type Placements struct {
+	FirstName         string                `json:"first_name,omitempty"`
 	Name              string                `json:"name"`
 	League            *Placement            `json:"league"`
 	Tournament        *Placement            `json:"tournament"`
@@ -227,8 +227,7 @@ func (s Service) EligibleReturningProfiles(ctx context.Context, competition Retu
 		if entered[profile.IdentityID] || names[league.NormalizeDisplayName(profile.registrationName)] {
 			continue
 		}
-		firstName, _, _ := strings.Cut(league.NormalizeWhitespace(profile.registrationName), " ")
-		eligible = append(eligible, ReturningProfile{Profile: profile, FirstName: firstName})
+		eligible = append(eligible, ReturningProfile{Profile: profile, FirstName: league.FirstName(profile.registrationName)})
 	}
 	return eligible, nil
 }
@@ -261,7 +260,7 @@ func (s Service) ForLeaguePlayer(ctx context.Context, seasonID, playerID int64) 
 			if err != nil {
 				return Placements{}, err
 			}
-			return s.best(ctx, entryKey{"league", player.ID}, player.PreferredName(), events)
+			return s.best(ctx, entryKey{"league", player.ID}, player.PreferredName(), player.DisplayName, events)
 		}
 	}
 	return Placements{}, league.ErrPlayerNotFound
@@ -278,7 +277,7 @@ func (s Service) ForTournamentPlayer(ctx context.Context, slug string, entryID i
 		}
 		for _, entry := range event.entries {
 			if entry.ID == entryID {
-				return s.best(ctx, entryKey{"tournament", entry.ID}, entryName(entry), events)
+				return s.best(ctx, entryKey{"tournament", entry.ID}, entryName(entry), entry.DisplayName, events)
 			}
 		}
 	}
@@ -293,7 +292,7 @@ func (s Service) identityIndex(ctx context.Context) (map[entryKey]int64, error) 
 	return snapshot.index(), nil
 }
 
-func (s Service) best(ctx context.Context, entry entryKey, name string, events []publishedEvent) (Placements, error) {
+func (s Service) best(ctx context.Context, entry entryKey, name, displayName string, events []publishedEvent) (Placements, error) {
 	index, err := s.identityIndex(ctx)
 	if err != nil {
 		return Placements{}, err
@@ -302,7 +301,7 @@ func (s Service) best(ctx context.Context, entry entryKey, name string, events [
 	if identityID == 0 {
 		return Placements{}, league.ErrPlayerNotFound
 	}
-	best := Placements{Name: name, LeagueSeasons: []LeagueSeasonLink{}, TournamentFormats: make(map[string]*Placement)}
+	best := Placements{Name: name, FirstName: league.FirstName(displayName), LeagueSeasons: []LeagueSeasonLink{}, TournamentFormats: make(map[string]*Placement)}
 	if err := s.addLeaguePlacements(ctx, index, identityID, &best); err != nil {
 		return Placements{}, err
 	}

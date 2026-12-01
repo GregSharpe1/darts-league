@@ -91,8 +91,37 @@ func (h TournamentHandler) getTournament(w http.ResponseWriter, r *http.Request)
 		writeTournamentError(w, err)
 		return
 	}
-	event.Pairs = nil
-	writeJSON(w, http.StatusOK, event)
+	response := publicTournament{Event: event}
+	response.Pairs = nil
+	if len(event.Bracket) > 0 && len(event.Pairs) > 0 {
+		entries, err := h.Service.Store.ListTournamentEntries(r.Context(), event.Slug)
+		if err != nil {
+			writeTournamentError(w, err)
+			return
+		}
+		players := make(map[int64]bracketPlayer, len(entries))
+		for _, entry := range entries {
+			players[entry.ID] = bracketPlayer{EntryID: entry.ID, Name: entry.PreferredName()}
+		}
+		response.BracketTeams = make(map[int64][2]bracketPlayer, len(event.Pairs))
+		for _, pair := range event.Pairs {
+			first, second := players[pair[0]], players[pair[1]]
+			if first.EntryID > 0 && second.EntryID > 0 {
+				response.BracketTeams[pair[0]] = [2]bracketPlayer{first, second}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+type bracketPlayer struct {
+	EntryID int64  `json:"entry_id"`
+	Name    string `json:"name"`
+}
+
+type publicTournament struct {
+	tournament.Event
+	BracketTeams map[int64][2]bracketPlayer `json:"bracket_teams,omitempty"`
 }
 
 func (h TournamentHandler) register(w http.ResponseWriter, r *http.Request) {

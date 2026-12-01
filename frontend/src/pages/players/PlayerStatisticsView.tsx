@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PlayerStatistics } from '../../lib/playerStatistics'
+import { PlayerFirstName } from './PlayerPlacements'
 import { PlayerPhoto } from './PlayerPhoto'
 import { PlayerThrows } from './PlayerThrows'
 
@@ -25,6 +26,7 @@ export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly
         <div className="player-hero-title">
           <span className="eyebrow">Season {s.season_id} / 501</span>
           <h1>{s.preferred_name}</h1>
+          <PlayerFirstName name={s.preferred_name} firstName={s.first_name} />
           <p>{admin ? 'Current recorded results in this season.' : 'Revealed results in this season only.'} Missing evidence is never treated as zero.</p>
         </div>
         <PlayerPhoto seasonId={s.season_id} playerId={s.player_id} name={s.preferred_name} admin={admin} />

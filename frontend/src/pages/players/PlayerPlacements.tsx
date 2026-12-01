@@ -18,6 +18,7 @@ type LeagueSeason = {
 
 type Placements = {
   name: string
+  first_name?: string
   league: Placement | null
   tournament: Placement | null
   tournament_formats?: Partial<Record<'singles' | 'doubles', Placement | null>>
@@ -97,6 +98,11 @@ export function LeaguePlayerPlacements({ seasonId, playerId, admin }: { seasonId
   </>
 }
 
+export function PlayerFirstName({ name, firstName }: { name: string; firstName?: string }) {
+  if (!firstName || name.split(/\s+/)[0].toLowerCase() === firstName.toLowerCase()) return null
+  return <p className="player-first-name">{firstName}</p>
+}
+
 export function TournamentPlayerPage() {
   const { slug = '', entryId = '' } = useParams()
   const query = usePlacements(`/api/tournaments/${encodeURIComponent(slug)}/players/${encodeURIComponent(entryId)}/placements`)
@@ -106,7 +112,10 @@ export function TournamentPlayerPage() {
       query.isError ? <div className="content-panel" role="status">
         <h1>{query.error instanceof ApiError && query.error.status === 404 ? 'Player not found' : 'Player statistics unavailable'}</h1>
       </div> : <>
-        <div className="player-hero content-panel"><h1>{query.data.name}</h1></div>
+        <div className="player-hero content-panel">
+          <h1>{query.data.name}</h1>
+          <PlayerFirstName name={query.data.name} firstName={query.data.first_name} />
+        </div>
         {query.data.league_seasons?.length ? <LeagueSeasonNavigation seasons={query.data.league_seasons} /> : null}
         <PlacementSection placements={query.data} />
       </>}

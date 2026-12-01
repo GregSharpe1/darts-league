@@ -114,7 +114,7 @@ func (e Event) drawTeams(entries []Entry) ([]Pair, []Entry, error) {
 		delete(byID, first.ID)
 		delete(byID, second.ID)
 		// The first member's ID uniquely identifies this team within the draw.
-		teams = append(teams, Entry{ID: first.ID, DisplayName: first.preferredName() + " & " + second.preferredName()})
+		teams = append(teams, Entry{ID: first.ID, DisplayName: first.PreferredName() + " & " + second.PreferredName()})
 	}
 	return pairs, teams, nil
 }

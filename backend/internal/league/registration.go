@@ -238,6 +238,11 @@ func NormalizeWhitespace(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
+func FirstName(displayName string) string {
+	firstName, _, _ := strings.Cut(NormalizeWhitespace(displayName), " ")
+	return firstName
+}
+
 func NormalizeSeasonName(name string) string {
 	return NormalizeWhitespace(name)
 }

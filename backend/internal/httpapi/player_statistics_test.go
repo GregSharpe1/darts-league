@@ -28,7 +28,7 @@ func TestPlayerStatisticsScopeAndVisibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []league.Player{{DisplayName: "Alice", Nickname: "Arrow"}, {DisplayName: "Bob"}} {
+	for _, p := range []league.Player{{DisplayName: "Alice ExampleSurname", Nickname: "Arrow"}, {DisplayName: "Bob"}} {
 		p, err := reg.RegisterPlayer(ctx, p)
 		if err != nil {
 			t.Fatal(err)
@@ -70,7 +70,7 @@ func TestPlayerStatisticsScopeAndVisibility(t *testing.T) {
 			if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			for _, secret := range []string{"Alice", "account_id", "source_payload", "display_name", "seat-a", "seat-b", "fictional-match", "digest"} {
+			for _, secret := range []string{"ExampleSurname", "account_id", "source_payload", "display_name", "seat-a", "seat-b", "fictional-match", "digest"} {
 				if strings.Contains(w.Body.String(), secret) {
 					t.Fatalf("leaked %s", secret)
 				}
@@ -82,7 +82,7 @@ func TestPlayerStatisticsScopeAndVisibility(t *testing.T) {
 	adminPath := strings.Replace(path, "/api/", "/api/admin/", 1)
 	get(adminPath, false, 401)
 	get("/api/admin/seasons/bad/players/0/statistics", false, 401)
-	if got := get(path, false, 200); got.Played != 0 || len(got.History) != 0 || got.PreferredName != "Arrow" {
+	if got := get(path, false, 200); got.Played != 0 || len(got.History) != 0 || got.PreferredName != "Arrow" || got.FirstName != "Alice" {
 		t.Fatalf("hidden match: %+v", got)
 	}
 	if got := get(adminPath, true, 200); got.Played != 1 || got.Points != 2 {
@@ -154,7 +154,7 @@ func TestPlayerStatisticsScopeAndVisibility(t *testing.T) {
 		t.Fatalf("historical scope: %+v", got)
 	}
 	get(fmt.Sprintf("/api/seasons/%d/players/%d/statistics", season.ID+1, f.PlayerOneID), false, 404)
-	returning, err := reg.RegisterPlayer(ctx, league.Player{DisplayName: "Alice", Nickname: "NewArrow"})
+	returning, err := reg.RegisterPlayer(ctx, league.Player{DisplayName: "Alice ExampleSurname", Nickname: "NewArrow"})
 	if err != nil {
 		t.Fatal(err)
 	}
