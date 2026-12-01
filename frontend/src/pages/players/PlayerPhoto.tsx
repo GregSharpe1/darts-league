@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { request } from '../../lib/api'
 
 const photoSize = 256
@@ -29,6 +29,7 @@ export function PlayerPhoto({ seasonId, playerId, name, admin }: {
   readonly seasonId: number; readonly playerId: number; readonly name: string; readonly admin: boolean
 }) {
   const path = `/seasons/${seasonId}/players/${playerId}/photo`
+  const picker = useRef<HTMLInputElement>(null)
   const [revision, setRevision] = useState(0)
   const photoUrl = `/api${path}?v=${revision}`
   const [loaded, setLoaded] = useState('')
@@ -89,21 +90,23 @@ export function PlayerPhoto({ seasonId, playerId, name, admin }: {
         hidden={loaded !== photoUrl} onLoad={() => setLoaded(photoUrl)} onError={() => setFailed(photoUrl)} />}
       {draft && <img src={draft.url} alt="Square photo preview" />}
     </div>
-    {loaded === photoUrl && !reset && !draft && <button className="secondary-button" type="button" disabled={busy} onClick={() => { setReset(true); setNotice(''); setError('') }}>Reset to default</button>}
-    {reset && <div className="player-photo-confirm">
-      <p>Remove the profile photo for {name}?</p>
-      <button type="button" disabled={busy} onClick={() => { void save() }}>Remove photo</button>
-      <button className="secondary-button" type="button" disabled={busy} onClick={() => { setReset(false); setError('') }}>Cancel</button>
-    </div>}
-    {!admin && !reset && <>
-      {draft ? <div className="player-photo-confirm">
+    <div className="toolbar-actions player-photo-actions">
+      {reset ? <>
+        <p>Remove the profile photo for {name}?</p>
+        <button type="button" disabled={busy} onClick={() => { void save() }}>Remove photo</button>
+        <button className="secondary-button" type="button" disabled={busy} onClick={() => { setReset(false); setError('') }}>Cancel</button>
+      </> : draft ? <>
         <button type="button" disabled={busy} onClick={() => { void save(draft.photo) }}>Save photo</button>
         <button className="secondary-button" type="button" disabled={busy} onClick={() => { setDraft(null); setError('') }}>Cancel</button>
-      </div> : <label className="player-photo-picker">
-        Upload photo
-        <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={event => { void selectPhoto(event) }} />
-      </label>}
-    </>}
+      </> : <>
+        {!admin && <>
+          <button type="button" disabled={busy} onClick={() => picker.current?.click()}>Upload photo</button>
+          <input ref={picker} type="file" accept="image/jpeg,image/png" hidden onChange={event => { void selectPhoto(event) }} />
+        </>}
+        {loaded === photoUrl && <button className="secondary-button" type="button" disabled={busy}
+          onClick={() => { setReset(true); setNotice(''); setError('') }}>Reset to default</button>}
+      </>}
+    </div>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
   </div>

@@ -213,34 +213,18 @@
   clip-path: polygon(0 50%, 48% 0, 100% 0, 83% 50%, 100% 100%, 48% 100%);
 }
 
-.player-photo-picker {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height);
-  padding: 0 0.8rem;
-  border: var(--border-panel);
-  border-radius: var(--radius-pill);
-  color: var(--color-text);
-}
-
-.player-photo-picker:focus-within {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.player-photo-picker input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.player-photo-confirm {
-  display: flex;
-  flex-wrap: wrap;
+.player-photo .player-photo-actions {
+  display: grid;
   gap: 0.5rem;
+  width: 9rem;
+}
+
+.player-photo .player-photo-actions:empty {
+  display: none;
+}
+
+.player-photo-actions button {
+  padding: 0.45rem 0.5rem;
 }
 
 .player-photo p {
