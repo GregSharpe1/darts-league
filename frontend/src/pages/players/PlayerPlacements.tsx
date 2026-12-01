@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import { ApiError, request } from '../../lib/api'
+import { PlayerPhoto } from './PlayerPhoto'
 
 type Placement = {
   position: number
@@ -105,7 +106,8 @@ export function PlayerFirstName({ name, firstName }: { name: string; firstName?:
 
 export function TournamentPlayerPage() {
   const { slug = '', entryId = '' } = useParams()
-  const query = usePlacements(`/api/tournaments/${encodeURIComponent(slug)}/players/${encodeURIComponent(entryId)}/placements`)
+  const profile = `/api/tournaments/${encodeURIComponent(slug)}/players/${encodeURIComponent(entryId)}`
+  const query = usePlacements(`${profile}/placements`)
   return <div className="player-page">
     <header className="player-page-heading"><Link className="text-link" to="/players">Player stats</Link></header>
     {query.isPending ? <p className="content-panel" role="status">Loading player statistics...</p> :
@@ -113,8 +115,13 @@ export function TournamentPlayerPage() {
         <h1>{query.error instanceof ApiError && query.error.status === 404 ? 'Player not found' : 'Player statistics unavailable'}</h1>
       </div> : <>
         <div className="player-hero content-panel">
-          <h1>{query.data.name}</h1>
-          <PlayerFirstName name={query.data.name} firstName={query.data.first_name} />
+          <div className="player-hero-heading">
+            <div className="player-hero-title">
+              <h1>{query.data.name}</h1>
+              <PlayerFirstName name={query.data.name} firstName={query.data.first_name} />
+            </div>
+            <PlayerPhoto key={profile} endpoint={`${profile}/photo`} name={query.data.name} />
+          </div>
         </div>
         {query.data.league_seasons?.length ? <LeagueSeasonNavigation seasons={query.data.league_seasons} /> : null}
         <PlacementSection placements={query.data} />

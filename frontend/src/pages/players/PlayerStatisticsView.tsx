@@ -29,7 +29,7 @@ export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly
           <PlayerFirstName name={s.preferred_name} firstName={s.first_name} />
           <p>{admin ? 'Current recorded results in this season.' : 'Revealed results in this season only.'} Missing evidence is never treated as zero.</p>
         </div>
-        <PlayerPhoto seasonId={s.season_id} playerId={s.player_id} name={s.preferred_name} admin={admin} />
+        <PlayerPhoto endpoint={`/api/seasons/${s.season_id}/players/${s.player_id}/photo`} name={s.preferred_name} admin={admin} />
       </div>
       <dl className="player-record">
         {([['Played', s.played], ['Won', s.won], ['Lost', s.lost], ['Points', s.points], ['Legs for', s.legs_for], ['Legs against', s.legs_against], ['Leg difference', s.leg_difference]] as const)

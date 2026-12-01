@@ -32,10 +32,14 @@ type playerPhotos struct {
 
 func RegisterPlayerPhotoRoutes(mux *http.ServeMux, store playerstats.PhotoStore) {
 	h := &playerPhotos{store: store, workers: make(chan struct{}, 2)}
-	const path = "/seasons/{seasonID}/players/{playerID}/photo"
-	mux.HandleFunc("GET /api"+path, matchNoStore(h.handle))
-	mux.HandleFunc("PUT /api"+path, matchNoStore(h.handle))
-	mux.HandleFunc("DELETE /api"+path, matchNoStore(h.handle))
+	for _, path := range []string{
+		"/api/seasons/{seasonID}/players/{playerID}/photo",
+		"/api/tournaments/{slug}/players/{playerID}/photo",
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+			mux.HandleFunc(method+" "+path, matchNoStore(h.handle))
+		}
+	}
 }
 
 func (h *playerPhotos) allowUpdate(now time.Time) bool {
@@ -53,11 +57,19 @@ func (h *playerPhotos) allowUpdate(now time.Time) bool {
 }
 
 func (h *playerPhotos) handle(w http.ResponseWriter, r *http.Request) {
-	seasonID, seasonErr := strconv.ParseInt(r.PathValue("seasonID"), 10, 64)
-	playerID, playerErr := strconv.ParseInt(r.PathValue("playerID"), 10, 64)
-	if seasonErr != nil || playerErr != nil || seasonID <= 0 || playerID <= 0 {
+	entry := playerstats.PhotoEntry{TournamentSlug: r.PathValue("slug")}
+	var err error
+	entry.EntryID, err = strconv.ParseInt(r.PathValue("playerID"), 10, 64)
+	if err != nil || entry.EntryID <= 0 {
 		http.NotFound(w, r)
 		return
+	}
+	if entry.TournamentSlug == "" {
+		entry.SeasonID, err = strconv.ParseInt(r.PathValue("seasonID"), 10, 64)
+		if err != nil || entry.SeasonID <= 0 {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	if (r.Method == http.MethodPut || r.Method == http.MethodDelete) && !h.allowUpdate(time.Now()) {
 		w.Header().Set("Retry-After", "60")
@@ -65,10 +77,9 @@ func (h *playerPhotos) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var photo []byte
-	var err error
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		photo, err = h.store.ProfilePhoto(r.Context(), seasonID, playerID)
+		photo, err = h.store.ProfilePhoto(r.Context(), entry)
 		if err == nil && photo == nil {
 			http.NotFound(w, r)
 			return
@@ -97,9 +108,9 @@ func (h *playerPhotos) handle(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid_photo", "Choose a valid JPEG or PNG photo up to 16 megapixels.")
 			return
 		}
-		err = h.store.SetProfilePhoto(r.Context(), seasonID, playerID, photo)
+		err = h.store.SetProfilePhoto(r.Context(), entry, photo)
 	case http.MethodDelete:
-		err = h.store.SetProfilePhoto(r.Context(), seasonID, playerID, nil)
+		err = h.store.SetProfilePhoto(r.Context(), entry, nil)
 	}
 	if errors.Is(err, league.ErrPlayerNotFound) {
 		http.NotFound(w, r)

@@ -5,29 +5,39 @@ import (
 	"errors"
 
 	"github.com/greg/darts-league/backend/internal/league"
+	"github.com/greg/darts-league/backend/internal/playerstats"
 	"github.com/jackc/pgx/v5"
 )
 
-func (s *Store) ProfilePhoto(ctx context.Context, seasonID, playerID int64) ([]byte, error) {
+func photoIdentityQuery(ref playerstats.PhotoEntry) (string, any) {
+	if ref.TournamentSlug != "" {
+		return `SELECT e.identity_id FROM tournament_entries e JOIN tournaments t ON t.slug = e.tournament_slug
+			WHERE e.tournament_slug = $1 AND e.id = $2 AND t.bracket NOT IN ('[]'::jsonb, 'null'::jsonb)`, ref.TournamentSlug
+	}
+	return `SELECT e.identity_id FROM players e WHERE e.season_id = $1 AND e.id = $2`, ref.SeasonID
+}
+
+func (s *Store) ProfilePhoto(ctx context.Context, ref playerstats.PhotoEntry) ([]byte, error) {
+	query, scope := photoIdentityQuery(ref)
 	var photo []byte
 	err := s.pool.QueryRow(ctx, `
-		SELECT f.photo FROM players p LEFT JOIN player_profile_photos f USING (identity_id)
-		WHERE p.season_id = $1 AND p.id = $2
-	`, seasonID, playerID).Scan(&photo)
+		SELECT f.photo FROM (`+query+`) e LEFT JOIN player_profile_photos f USING (identity_id)
+	`, scope, ref.EntryID).Scan(&photo)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, league.ErrPlayerNotFound
 	}
 	return photo, err
 }
 
-func (s *Store) SetProfilePhoto(ctx context.Context, seasonID, playerID int64, photo []byte) error {
+func (s *Store) SetProfilePhoto(ctx context.Context, ref playerstats.PhotoEntry, photo []byte) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 	var id int64
-	err = tx.QueryRow(ctx, `SELECT identity_id FROM players WHERE season_id = $1 AND id = $2 FOR SHARE`, seasonID, playerID).Scan(&id)
+	query, scope := photoIdentityQuery(ref)
+	err = tx.QueryRow(ctx, query+" FOR SHARE OF e", scope, ref.EntryID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return league.ErrPlayerNotFound
 	}

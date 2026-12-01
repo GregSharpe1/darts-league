@@ -7,37 +7,47 @@ import (
 	"github.com/greg/darts-league/backend/internal/league"
 )
 
-// PhotoStore shares a single photo across the league entries of each identity.
-type PhotoStore interface {
-	ProfilePhoto(ctx context.Context, seasonID, playerID int64) ([]byte, error)
-	SetProfilePhoto(ctx context.Context, seasonID, playerID int64, photo []byte) error
+type PhotoEntry struct {
+	SeasonID       int64
+	TournamentSlug string
+	EntryID        int64
 }
 
-func (m *MemoryIdentities) photoIdentity(ctx context.Context, seasonID, playerID int64) (int64, error) {
+// PhotoStore shares a single photo across the public competition entries of each identity.
+type PhotoStore interface {
+	ProfilePhoto(ctx context.Context, ref PhotoEntry) ([]byte, error)
+	SetProfilePhoto(ctx context.Context, ref PhotoEntry, photo []byte) error
+}
+
+func (m *MemoryIdentities) photoIdentity(ctx context.Context, ref PhotoEntry) (int64, error) {
 	snapshot, err := m.snapshot(ctx)
 	if err != nil {
 		return 0, err
 	}
-	scope := strconv.FormatInt(seasonID, 10)
+	kind, scope := "league", strconv.FormatInt(ref.SeasonID, 10)
+	if ref.TournamentSlug != "" {
+		kind, scope = "tournament", ref.TournamentSlug
+	}
 	for _, entry := range snapshot.Entries {
-		if entry.Kind == "league" && entry.EntryID == playerID && entry.Scope == scope {
+		if entry.Kind == kind && entry.EntryID == ref.EntryID && entry.Scope == scope &&
+			(kind != "tournament" || entry.Published) {
 			return entry.IdentityID, nil
 		}
 	}
 	return 0, league.ErrPlayerNotFound
 }
 
-func (m *MemoryIdentities) ProfilePhoto(ctx context.Context, seasonID, playerID int64) ([]byte, error) {
+func (m *MemoryIdentities) ProfilePhoto(ctx context.Context, ref PhotoEntry) ([]byte, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	id, err := m.photoIdentity(ctx, seasonID, playerID)
+	id, err := m.photoIdentity(ctx, ref)
 	return m.photos[id], err
 }
 
-func (m *MemoryIdentities) SetProfilePhoto(ctx context.Context, seasonID, playerID int64, photo []byte) error {
+func (m *MemoryIdentities) SetProfilePhoto(ctx context.Context, ref PhotoEntry, photo []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	id, err := m.photoIdentity(ctx, seasonID, playerID)
+	id, err := m.photoIdentity(ctx, ref)
 	if err != nil {
 		return err
 	}

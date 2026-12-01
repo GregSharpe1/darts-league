@@ -25,13 +25,12 @@ async function preparePhoto(file: File): Promise<Blob> {
   }
 }
 
-export function PlayerPhoto({ seasonId, playerId, name, admin }: {
-  readonly seasonId: number; readonly playerId: number; readonly name: string; readonly admin: boolean
+export function PlayerPhoto({ endpoint, name, admin = false }: {
+  readonly endpoint: string; readonly name: string; readonly admin?: boolean
 }) {
-  const path = `/seasons/${seasonId}/players/${playerId}/photo`
   const picker = useRef<HTMLInputElement>(null)
   const [revision, setRevision] = useState(0)
-  const photoUrl = `/api${path}?v=${revision}`
+  const photoUrl = `${endpoint}?v=${revision}`
   const [loaded, setLoaded] = useState('')
   const [failed, setFailed] = useState('')
   const [draft, setDraft] = useState<{ photo: Blob; url: string } | null>(null)
@@ -67,7 +66,7 @@ export function PlayerPhoto({ seasonId, playerId, name, admin }: {
     setError('')
     setNotice('')
     try {
-      await request<void>(`/api${path}`, {
+      await request<void>(endpoint, {
         method: photo ? 'PUT' : 'DELETE',
         body: photo,
         headers: photo ? { 'Content-Type': photo.type } : undefined,
