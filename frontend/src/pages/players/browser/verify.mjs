@@ -47,6 +47,9 @@ try {
         status = state === 'missing' ? 404 : state === 'unauthorized' ? 401 : state === 'error' ? 503 : 200
         body = status !== 200 ? { error: { message: 'private-source-secret' } } : state === 'manual' ? manual : state === 'empty' ? empty : state === 'zero-attempts' ? { ...fixture, checkout_attempts: 0, checkout_percentage: null } : fixture
       } else if (url.pathname === `/api/seasons/${fixture.season_id}/players/${fixture.player_id}/placements`) body = placements
+      else if (url.pathname === `/api/seasons/${fixture.season_id}/players/${fixture.player_id}/photo`) {
+        return route.fulfill({ status: 404 })
+      }
       else if (url.pathname === '/api/season') body = { id: 2, instance_name: 'Offline player QA', name: 'Season two', status: 'started', registration_open: false }
       else if (url.pathname === '/api/version') body = { version: 'offline-qa' }
       else if (url.pathname.endsWith('/divisions')) body = { divisions: [{ id: 1, name: 'Test division', slug: 'test', position: 1 }] }
