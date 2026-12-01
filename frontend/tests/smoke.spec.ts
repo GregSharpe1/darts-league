@@ -306,19 +306,56 @@ test('register, assign divisions, start season, enter result, and view division 
     await visitor.goto(profile)
     const photo = visitor.getByRole('img', { name: "The Freeze's profile photo" })
     await expect(photo).toBeHidden()
-    await visitor.locator('.player-photo-actions input[type=file]').setInputFiles({
-      name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('invalid image'),
+    const editor = visitor.getByRole('dialog', { name: 'Crop profile photo' })
+    await visitor.getByRole('button', { name: 'Upload photo' }).click()
+    await expect(editor).toBeVisible()
+    await visitor.keyboard.press('Escape')
+    await expect(editor).toBeHidden()
+    await expect(visitor.getByRole('button', { name: 'Upload photo' })).toBeFocused()
+    await visitor.getByRole('button', { name: 'Upload photo' }).click()
+    const picker = editor.locator('input[type=file]')
+    await picker.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('invalid image') })
+    await expect(editor.getByRole('alert')).toHaveText('This photo could not be opened.')
+
+    const testPhoto = await visitor.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 480
+      canvas.height = 240
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#ff0000'
+      ctx.fillRect(0, 0, 240, 240)
+      ctx.fillStyle = '#0000ff'
+      ctx.fillRect(240, 0, 240, 240)
+      return canvas.toDataURL('image/png').split(',')[1]
     })
-    await expect(visitor.getByRole('alert')).toHaveText('This photo could not be opened.')
-    await visitor.locator('.player-photo-actions input[type=file]').setInputFiles(path.resolve(currentDirectory, '../public/favicon.png'))
-    await expect(visitor.getByRole('img', { name: 'Square photo preview' })).toBeVisible()
+    await picker.setInputFiles({ name: 'landscape.png', mimeType: 'image/png', buffer: Buffer.from(testPhoto, 'base64') })
+    const preview = editor.getByRole('img', { name: 'Square photo preview' })
+    await expect(preview).toBeVisible()
     await expect(photo).toBeHidden()
-    const savePhoto = visitor.getByRole('button', { name: 'Save photo' })
+    const zoom = editor.getByRole('slider', { name: 'Zoom' })
+    await zoom.press('End')
+    await expect(zoom).toHaveAttribute('aria-valuetext', '300%')
+    await editor.getByRole('slider', { name: 'Vertical position' }).press('Home')
+    const previewBox = (await preview.boundingBox())!
+    await visitor.mouse.move(previewBox.x + 80, previewBox.y + 80)
+    await visitor.mouse.down()
+    await visitor.mouse.move(previewBox.x + 192, previewBox.y + 80, { steps: 5 })
+    await visitor.mouse.up()
+    expect(await preview.evaluate(canvas => (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(128, 128, 1, 1).data[0])).toBe(255)
+
+    const savePhoto = editor.getByRole('button', { name: 'Save photo' })
     await expect(savePhoto).toHaveCSS('background-image', /linear-gradient/)
-    await expect(visitor.getByRole('button', { name: 'Cancel' })).toHaveCSS('height', await savePhoto.evaluate(button => getComputedStyle(button).height))
+    await expect(editor.getByRole('button', { name: 'Cancel' })).toHaveCSS('height', await savePhoto.evaluate(button => getComputedStyle(button).height))
     await savePhoto.click()
+    await expect(editor).toBeHidden()
     await expect(visitor.getByText('Profile photo saved.')).toBeVisible()
     await expect(photo).toHaveJSProperty('naturalWidth', 256)
+    expect(await photo.evaluate(image => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image as HTMLImageElement, 0, 0)
+      return ctx.getImageData(128, 128, 1, 1).data[0]
+    })).toBeGreaterThan(245)
     await visitor.reload()
     await expect(photo).toBeVisible()
     await visitor.setViewportSize({ width: 375, height: 850 })
@@ -778,8 +815,9 @@ test('admins open a tournament and manage public entries independently of the le
     await expect(publicPage.locator('.player-display-name')).toHaveText('Maya Evans')
     await expect(publicPage.getByRole('region', { name: 'Best placements' })).toBeVisible()
     const uploadPhoto = publicPage.getByRole('button', { name: 'Upload photo' })
-    const chooser = publicPage.waitForEvent('filechooser')
     await uploadPhoto.click()
+    const chooser = publicPage.waitForEvent('filechooser')
+    await publicPage.getByRole('button', { name: 'Choose photo', exact: true }).click()
     await (await chooser).setFiles(path.resolve(currentDirectory, '../public/favicon.png'))
     await expect(publicPage.getByRole('img', { name: 'Square photo preview' })).toBeVisible()
     await publicPage.getByRole('button', { name: 'Save photo' }).click()

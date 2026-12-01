@@ -253,3 +253,75 @@
     grid-column: 1 / -1;
   }
 }
+
+.player-photo-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  overflow: auto;
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.player-photo-dialog::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+
+.player-photo-dialog > * + * {
+  margin-top: 0.75rem;
+}
+
+.player-photo-crop {
+  display: grid;
+  grid-template-columns: minmax(0, 256px) minmax(8rem, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+.player-photo-crop canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-field);
+  background: var(--color-bg);
+  touch-action: none;
+  cursor: grab;
+}
+
+.player-photo-crop canvas:active {
+  cursor: grabbing;
+}
+
+.player-photo-sliders,
+.player-photo-sliders label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.player-photo-sliders input {
+  width: 100%;
+  min-height: 1.5rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.player-photo-dialog .toolbar-actions button {
+  padding: 0.45rem 0.9rem;
+}
+
+.player-photo-dialog-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 560px) {
+  .player-photo-crop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player-photo-crop canvas {
+    justify-self: center;
+    max-width: min(256px, 42dvh);
+  }
+}
