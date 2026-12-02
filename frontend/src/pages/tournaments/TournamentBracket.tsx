@@ -17,11 +17,12 @@ function roundLabel(matchCount: number) {
   return `Round of ${matchCount * 2}`
 }
 
-export function TournamentBracket({ slug, rounds, pairing, teams }: {
+export function TournamentBracket({ slug, rounds, pairing, teams, identities }: {
   slug: string
   rounds: BracketMatch[][]
   pairing?: Tournament['pairing']
   teams?: Tournament['bracket_teams']
+  identities?: Tournament['player_identities']
 }) {
   const tournamentPath = `/tournaments/${encodeURIComponent(slug)}`
   const final = rounds.at(-1)?.[0]
@@ -34,7 +35,7 @@ export function TournamentBracket({ slug, rounds, pairing, teams }: {
     return <span className="tournament-bracket-entrants">
       {players.map(player => (
         <Link key={player.entry_id} className="text-link tournament-bracket-entrant"
-          to={`/players${tournamentPath}/${player.entry_id}`}>
+          to={identities?.[player.entry_id] ? `/players/${identities[player.entry_id]}` : `/players${tournamentPath}/${player.entry_id}`}>
           <PlayerAvatar src={`/api${tournamentPath}/players/${player.entry_id}/photo`}
             className="tournament-bracket-avatar" lazy />
           <span>{player.name}</span>

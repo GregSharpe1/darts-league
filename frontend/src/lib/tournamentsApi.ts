@@ -19,6 +19,7 @@ export type Tournament = TournamentMatchFormat & {
   pairing?: TournamentPairing
   pairs?: TournamentPair[]
   bracket?: BracketMatch[][]
+  player_identities?: Record<number, number>
   bracket_teams?: Record<number, [BracketPlayer, BracketPlayer]>
 }
 

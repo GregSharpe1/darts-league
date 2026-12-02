@@ -352,3 +352,26 @@ func (s Service) CreateSignupProfile(ctx context.Context, displayName, nickname 
 	}
 	return s.Identities.CreateSignupProfile(ctx, displayName, nickname)
 }
+
+// CompetitionIdentityIDs maps competition registration IDs to player profiles.
+func (s Service) CompetitionIdentityIDs(ctx context.Context, kind, scope string) (map[int64]int64, error) {
+	if s.Identities == nil {
+		return nil, nil
+	}
+	if store, ok := s.Identities.(interface {
+		CompetitionIdentityIDs(context.Context, string, string) (map[int64]int64, error)
+	}); ok {
+		return store.CompetitionIdentityIDs(ctx, kind, scope)
+	}
+	snapshot, err := s.Identities.IdentitySnapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[int64]int64)
+	for _, entry := range snapshot.Entries {
+		if entry.Kind == kind && entry.Scope == scope {
+			ids[entry.EntryID] = entry.IdentityID
+		}
+	}
+	return ids, nil
+}

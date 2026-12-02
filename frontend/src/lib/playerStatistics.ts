@@ -94,6 +94,7 @@ export function parsePlayerStatistics(value: unknown) {
 }
 
 export type PlayerStatistics = ReturnType<typeof parsePlayerStatistics>
+export type PlayerTotals = Omit<PlayerStatistics, 'schema_version' | 'season_id' | 'player_id' | 'preferred_name' | 'display_name' | 'history' | 'throws'>
 export function playerPlotThrows(throws: PlayerStatistics['throws']): readonly MatchThrow[] {
   return throws.map(d => ({ number: d.throw_number, segment: d.segment, entry_type: d.entry_type, position: d.plottable ? d.position : null }))
 }

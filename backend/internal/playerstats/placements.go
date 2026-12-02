@@ -72,28 +72,32 @@ func (s Service) publishedEvents(ctx context.Context) ([]publishedEvent, error) 
 		if err != nil {
 			return nil, err
 		}
-		// Legacy draws contain only labels. Resolve unambiguous entries in a copy
-		// because the memory store shares the published bracket's backing array.
-		event.Bracket = slices.Clone(event.Bracket)
-		for i, round := range event.Bracket {
-			event.Bracket[i] = slices.Clone(round)
-		}
-		event.Bracket.ResolvePublishedEntries(entries)
-		publishedIDs := make(map[int64]bool)
-		for _, match := range event.Bracket[0] {
-			for _, slot := range match.Slots {
-				publishedIDs[slot.EntryID] = !slot.Bye
-			}
-		}
-		for _, pair := range event.Pairs {
-			if publishedIDs[pair[0]] {
-				publishedIDs[pair[1]] = true
-			}
-		}
-		entries = slices.DeleteFunc(entries, func(entry tournament.Entry) bool { return !publishedIDs[entry.ID] })
-		published = append(published, publishedEvent{Event: event, entries: entries})
+		published = append(published, resolvePublishedEvent(event, entries))
 	}
 	return published, nil
+}
+
+func resolvePublishedEvent(event tournament.Event, entries []tournament.Entry) publishedEvent {
+	// Legacy draws contain only labels. Resolve unambiguous entries in a copy
+	// because the memory store shares the published bracket's backing array.
+	event.Bracket = slices.Clone(event.Bracket)
+	for i, round := range event.Bracket {
+		event.Bracket[i] = slices.Clone(round)
+	}
+	event.Bracket.ResolvePublishedEntries(entries)
+	publishedIDs := make(map[int64]bool)
+	for _, match := range event.Bracket[0] {
+		for _, slot := range match.Slots {
+			publishedIDs[slot.EntryID] = !slot.Bye
+		}
+	}
+	for _, pair := range event.Pairs {
+		if publishedIDs[pair[0]] {
+			publishedIDs[pair[1]] = true
+		}
+	}
+	entries = slices.DeleteFunc(entries, func(entry tournament.Entry) bool { return !publishedIDs[entry.ID] })
+	return publishedEvent{Event: event, entries: entries}
 }
 
 func entryName(entry tournament.Entry) string {
@@ -310,34 +314,40 @@ func (s Service) best(ctx context.Context, entry entryKey, name, displayName str
 			if index[entryKey{"tournament", entry.ID}] != identityID {
 				continue
 			}
-			bracketID := entry.ID
-			for _, pair := range event.Pairs {
-				if pair[1] == entry.ID {
-					bracketID = pair[0]
-					break
-				}
-			}
-			format := "singles"
-			if event.Pairing != "" {
-				format = "doubles"
-			}
-			// A published entry establishes participation before a finish is recorded.
-			current := best.TournamentFormats[format]
-			best.TournamentFormats[format] = current
-			position, tied := tournamentFinish(event.Bracket, bracketID)
-			if position == 0 {
-				continue
-			}
-			placement := &Placement{Position: position, Competition: event.Name, TournamentSlug: event.Slug, Tied: tied}
-			if current == nil || position < current.Position {
-				best.TournamentFormats[format] = placement
-			}
-			if best.Tournament == nil || position < best.Tournament.Position {
-				best.Tournament = placement
-			}
+			addTournamentPlacement(&best, event.Event, entry.ID)
 		}
 	}
 	return best, nil
+}
+
+func tournamentSide(event tournament.Event, entryID int64) int64 {
+	for _, pair := range event.Pairs {
+		if pair[1] == entryID {
+			return pair[0]
+		}
+	}
+	return entryID
+}
+
+func addTournamentPlacement(best *Placements, event tournament.Event, entryID int64) *Placement {
+	format := "singles"
+	if event.Pairing != "" {
+		format = "doubles"
+	}
+	current := best.TournamentFormats[format]
+	best.TournamentFormats[format] = current
+	position, tied := tournamentFinish(event.Bracket, tournamentSide(event, entryID))
+	if position == 0 {
+		return nil
+	}
+	placement := &Placement{Position: position, Competition: event.Name, TournamentSlug: event.Slug, Tied: tied}
+	if current == nil || position < current.Position {
+		best.TournamentFormats[format] = placement
+	}
+	if best.Tournament == nil || position < best.Tournament.Position {
+		best.Tournament = placement
+	}
+	return placement
 }
 
 func tournamentFinish(bracket tournament.Bracket, entryID int64) (int, bool) {
@@ -404,6 +414,15 @@ func (s Service) leagueFinish(ctx context.Context, season league.Season, player 
 	if err != nil {
 		return nil, err
 	}
+	results, err := s.League.ListResultsByDivision(ctx, divisionID)
+	if err != nil {
+		return nil, err
+	}
+	return s.leagueFinishFromResults(ctx, season, player, players, fixtures, results, now)
+}
+
+func (s Service) leagueFinishFromResults(ctx context.Context, season league.Season, player league.Player, players []league.Player, fixtures []league.Fixture, results []league.Result, now time.Time) (*Placement, error) {
+	divisionID := *player.DivisionID
 	loc, err := time.LoadLocation(season.Timezone)
 	if err != nil {
 		return nil, err
@@ -413,10 +432,6 @@ func (s Service) leagueFinish(ctx context.Context, season league.Season, player 
 		if league.CurrentPublicWeek([]league.Fixture{fixture}, now, loc) < fixture.WeekNumber {
 			return nil, nil
 		}
-	}
-	results, err := s.League.ListResultsByDivision(ctx, divisionID)
-	if err != nil {
-		return nil, err
 	}
 	rows := league.DivisionStandings(divisionID, players, fixtures, results, now, loc)
 	for i, row := range rows {

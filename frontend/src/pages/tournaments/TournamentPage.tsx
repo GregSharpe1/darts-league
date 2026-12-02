@@ -64,7 +64,7 @@ function TournamentRegistration({ slug }: { slug: string }) {
           </div>
         </section>
         {error}
-        <TournamentBracket slug={slug} rounds={event.bracket} pairing={event.pairing} teams={event.bracket_teams} />
+        <TournamentBracket slug={slug} rounds={event.bracket} pairing={event.pairing} teams={event.bracket_teams} identities={event.player_identities} />
         <TournamentRules event={event} />
       </>
     )

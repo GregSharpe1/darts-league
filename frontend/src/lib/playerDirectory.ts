@@ -15,9 +15,7 @@ export type PlayerProfile = ReturningProfile & (
 )
 
 export function playerProfilePath(profile: PlayerProfile) {
-  return 'season_id' in profile
-    ? `/seasons/${profile.season_id}/players/${profile.player_id}`
-    : `/players/tournaments/${profile.tournament_slug}/${profile.entry_id}`
+  return `/players/${profile.identity_id}`
 }
 
 export function usePlayerDirectory() {

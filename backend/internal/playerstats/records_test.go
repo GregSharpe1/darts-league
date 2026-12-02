@@ -2,6 +2,7 @@ package playerstats
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -102,6 +103,23 @@ func TestRecordsCombineLinkedEntriesAndRespectReveals(t *testing.T) {
 	}
 	if len(records["best_leg"]) != 0 {
 		t.Errorf("partial legs must not establish a fastest leg: %+v", records["best_leg"])
+	}
+
+	career, err := service.ForIdentity(ctx, identity)
+	career = must(t, career, err)
+	if career.Profile.IdentityID != identity || len(career.Competitions) != 2 ||
+		career.Totals.Played != 2 || career.Totals.Won != 2 || career.Totals.LegsFor != 6 ||
+		career.Totals.LegsAgainst != 1 || career.Totals.Points != 2 ||
+		career.Totals.MatchAverageMean == nil || *career.Totals.MatchAverageMean != (average+tournamentAverage)/2 {
+		t.Fatalf("linked career totals or public fixture timing: %+v", career)
+	}
+	if career.Totals.Total180 == nil || *career.Totals.Total180 != 2 ||
+		career.Totals.Coverage.Total180 != 1 || career.Placements.Tournament == nil ||
+		career.Placements.Tournament.Position != 1 {
+		t.Fatalf("tournament evidence and placement: %+v", career)
+	}
+	if _, err := service.ForIdentity(ctx, 999); !errors.Is(err, league.ErrPlayerNotFound) {
+		t.Fatalf("missing public identity: %v", err)
 	}
 
 	events.source.Active = false
