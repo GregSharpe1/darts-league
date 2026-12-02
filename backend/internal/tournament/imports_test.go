@@ -19,14 +19,14 @@ func TestImportedBracketAdvancesEntrantIDsWithSharedPublicNames(t *testing.T) {
 			{ID: "b", DisplayName: names[1], LegsWon: 3},
 		}
 		imported := autodarts.Import{Players: players}
-		candidates := event.ImportCandidates(entries, imported)
+		candidates := event.ImportCandidates(entries, nil, imported)
 		if len(candidates) != 1 || len(candidates[0].Mappings) != 1 {
 			t.Fatalf("match %d candidates: %+v", i, candidates)
 		}
 		candidate := candidates[0]
 		if i == 1 {
 			aliases := []autodarts.Player{{ID: "a", DisplayName: "Flight", LegsWon: 1}, {ID: "b", DisplayName: "Flight", LegsWon: 3}}
-			choices := event.ImportCandidates(entries, autodarts.Import{Players: aliases})
+			choices := event.ImportCandidates(entries, nil, autodarts.Import{Players: aliases})
 			if len(choices) != 1 || len(choices[0].Mappings) != 2 {
 				t.Fatalf("shared names should require an explicit entrant mapping: %+v", choices)
 			}
@@ -35,7 +35,7 @@ func TestImportedBracketAdvancesEntrantIDsWithSharedPublicNames(t *testing.T) {
 		if err != nil || result.WinnerID != int64(2-i) {
 			t.Fatalf("match %d result: %+v, %v", i, result, err)
 		}
-		if candidates := event.ImportCandidates(entries, imported); len(candidates) != 0 {
+		if candidates := event.ImportCandidates(entries, nil, imported); len(candidates) != 0 {
 			t.Fatalf("scored match remains eligible: %+v", candidates)
 		}
 	}

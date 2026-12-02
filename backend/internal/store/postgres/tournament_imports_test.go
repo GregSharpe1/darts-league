@@ -320,3 +320,34 @@ func TestTournamentImportConcurrentDeliveryAndRollback(t *testing.T) {
 		t.Fatalf("one source claim and approval expected: rows=%d new=%d err=%v", rows, newCount, err)
 	}
 }
+
+func TestTournamentImportUsesLinkedLeagueAutodartsUsernames(t *testing.T) {
+	ctx := context.Background()
+	store, importer, _, fixture := autoPG(t)
+	service := tournament.Service{Store: store, Now: time.Now}
+	if _, err := service.Create(ctx, "linked cup", "2026-06-16", "", tournament.MatchFormat{GameVariant: "501", LegsToWin: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, "linked-cup", true); err != nil {
+		t.Fatal(err)
+	}
+	for seat, name := range map[string]string{"seat-a": "Tournament Alias A", "seat-b": "Tournament Alias B"} {
+		var identity int64
+		if err := store.pool.QueryRow(ctx, `SELECT identity_id FROM players WHERE id = $1`, fixture.Mapping[seat]).Scan(&identity); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.CreateTournamentEntry(ctx, "linked-cup", tournament.Entry{DisplayName: name, RegisteredAt: time.Now(), ReturningIdentityID: identity}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.SetTournamentRegistration(ctx, "linked-cup", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StartTournament(ctx, "linked-cup"); err != nil {
+		t.Fatal(err)
+	}
+	// autoPG maps the league players to these Autodarts usernames.
+	if out := deliverCup(t, importer, cupPayload("linked-match", "Aster Example", "Birch Guest", 3)); out.Pending.Status != league.PendingResultStatusConfirmed {
+		t.Fatalf("linked league username was not matched: %+v", out.Pending)
+	}
+}

@@ -2,6 +2,7 @@ package tournament
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/greg/darts-league/backend/internal/autodarts"
@@ -36,7 +37,9 @@ func (m BracketMatch) ready() bool {
 		m.Slots[0].EntryID != m.Slots[1].EntryID && !m.Slots[0].Bye && !m.Slots[1].Bye
 }
 
-func (e Event) ImportCandidates(entries []Entry, imported autodarts.Import) []league.TournamentImportCandidate {
+// ImportCandidates matches source names against each entrant's display name,
+// nickname, or any league Autodarts username linked by player identity.
+func (e Event) ImportCandidates(entries []Entry, usernames map[int64][]string, imported autodarts.Import) []league.TournamentImportCandidate {
 	if e.Pairing != "" || e.GameVariant != league.GameVariant501 || (e.LegsToWin != 2 && e.LegsToWin != 3) || len(imported.Players) != 2 {
 		return nil
 	}
@@ -50,7 +53,7 @@ func (e Event) ImportCandidates(entries []Entry, imported autodarts.Import) []le
 	}
 	matches := func(entry Entry, player autodarts.Player) bool {
 		name := strings.TrimSpace(player.DisplayName)
-		return name != "" && (entry.DisplayName == name || entry.Nickname == name)
+		return name != "" && (entry.DisplayName == name || entry.Nickname == name || slices.Contains(usernames[entry.ID], name))
 	}
 	adminLabel := func(entry Entry) string {
 		if entry.Nickname != "" && entry.Nickname != entry.DisplayName {

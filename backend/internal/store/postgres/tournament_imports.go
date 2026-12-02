@@ -38,10 +38,36 @@ func (s *Store) TournamentImportCandidates(ctx context.Context, imported autodar
 		if err != nil {
 			return nil, err
 		}
+		usernames, err := tournamentEntryUsernames(ctx, s.pool, event.Slug)
+		if err != nil {
+			return nil, err
+		}
 		event.Bracket.ResolvePublishedEntries(entries)
-		candidates = append(candidates, event.ImportCandidates(entries, imported)...)
+		candidates = append(candidates, event.ImportCandidates(entries, usernames, imported)...)
 	}
 	return candidates, nil
+}
+
+// tournamentEntryUsernames returns league Autodarts usernames, from any season,
+// for entrants sharing a player identity with a league player.
+func tournamentEntryUsernames(ctx context.Context, db database, slug string) (map[int64][]string, error) {
+	rows, err := db.Query(ctx, `SELECT e.id, p.autodarts_username
+		FROM tournament_entries e JOIN players p ON p.identity_id = e.identity_id
+		WHERE e.tournament_slug = $1 AND p.autodarts_username IS NOT NULL`, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	usernames := map[int64][]string{}
+	for rows.Next() {
+		var id int64
+		var username string
+		if err := rows.Scan(&id, &username); err != nil {
+			return nil, err
+		}
+		usernames[id] = append(usernames[id], username)
+	}
+	return usernames, rows.Err()
 }
 
 func (s *Store) SaveTournamentImport(ctx context.Context, record league.ImportRecord, req league.ApprovalRequest) (league.TournamentImportResult, error) {
