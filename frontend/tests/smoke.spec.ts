@@ -173,7 +173,7 @@ test('register, assign divisions, start season, enter result, and view division 
   const [settingsHeight, divisionsHeight] = await adminCards
   expect(settingsHeight).toBeCloseTo(divisionsHeight)
   const mappings = page.getByRole('region', { name: 'Autodarts mappings' })
-  const mappingPlayer = mappings.getByRole('combobox', { name: 'League player' })
+  const mappingPlayer = mappings.getByRole('combobox', { name: 'Player', exact: true })
   const mappingUsername = mappings.getByLabel('Autodarts username')
   const mappingOption = mappingPlayer.getByRole('option', { name: /Luke Humphries/ })
   const mappingLabel = (await mappingOption.textContent())!
@@ -183,6 +183,10 @@ test('register, assign divisions, start season, enter result, and view division 
   const savedMappings = mappings.getByRole('list', { name: 'Mapped players' })
   await expect(savedMappings.getByText('smoke-luke', { exact: true })).toBeVisible()
   await expect(mappingOption).toHaveCount(0)
+  if (captureUiScreenshots) {
+    await mkdir(screenshotDirectory, { recursive: true })
+    await mappings.screenshot({ path: path.join(screenshotDirectory, 'autodarts-mappings.png') })
+  }
   await savedMappings.getByRole('button', { name: /Edit mapping for .*Luke Humphries/ }).click()
   await expect(mappingUsername).toBeFocused()
   await expect(mappingUsername).toHaveValue('smoke-luke')

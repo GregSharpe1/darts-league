@@ -32,13 +32,17 @@ it('maps league players and tournament-only entrants from one card', async () =>
     fireEvent.change(screen.getByLabelText('Autodarts username'), { target: { value: username } })
     fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }))
   }
+  await screen.findByRole('option', { name: 'Guest' })
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Select a player...', 'Ada', 'Guest'])
+  expect(screen.getByRole('combobox').querySelector('optgroup')).toBeNull()
+
   await map('Ada', 'league:11', 'ada180')
-  expect(await screen.findByText('ada180 · League')).toBeInTheDocument()
+  expect(await screen.findByText('ada180')).toBeInTheDocument()
   await map('Guest', 'tournament:cup:7', ' guest180 ')
-  expect(await screen.findByText('guest180 · Cup')).toBeInTheDocument()
+  expect(await screen.findByText('guest180')).toBeInTheDocument()
   expect(fetch).toHaveBeenCalledWith('/api/admin/tournaments/cup/entries/7/autodarts-username', expect.objectContaining({ method: 'PUT', body: '{"username":"guest180"}' }))
 
-  fireEvent.click(screen.getByRole('button', { name: 'Remove mapping for Guest (Cup)' }))
-  await waitFor(() => expect(screen.queryByText('guest180 · Cup')).not.toBeInTheDocument())
-  expect(screen.getByText('ada180 · League')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove mapping for Guest, guest180' }))
+  await waitFor(() => expect(screen.queryByText('guest180')).not.toBeInTheDocument())
+  expect(screen.getByText('ada180')).toBeInTheDocument()
 })
