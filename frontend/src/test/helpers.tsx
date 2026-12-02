@@ -43,6 +43,7 @@ export function createMockFetch(state: AppState) {
     const method = init?.method ?? 'GET'
 
     if (path === '/api/tournaments') return response(state.tournaments ?? [])
+    if (path === '/api/admin/tournaments') return response([])
 
     if (path === '/api/season') {
       return response({

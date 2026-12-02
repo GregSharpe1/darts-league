@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, request } from './api'
 import { returningProfilesKey } from './playerDirectory'
 
@@ -35,6 +35,7 @@ export type TournamentEntry = {
   id: number
   display_name: string
   nickname?: string
+  autodarts_username?: string
   registered_at: string
 }
 
@@ -245,6 +246,21 @@ export function useRemoveTournamentEntry(slug: string) {
     mutationFn: (id: number) =>
       request<void>(`${adminPath}/${encodeURIComponent(slug)}/entries/${id}`, { method: 'DELETE' }),
     onSettled: () => client.invalidateQueries({ queryKey: entryKey(slug) }),
+  })
+}
+
+export function useAllTournamentEntries(slugs: readonly string[]) {
+  return useQueries({
+    queries: slugs.map(slug => ({ queryKey: entryKey(slug), queryFn: () => request<TournamentEntry[]>(`${adminPath}/${encodeURIComponent(slug)}/entries`), retry: false })),
+  })
+}
+
+export function useSetTournamentEntryAutodartsUsername() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ slug, id, username }: { slug: string; id: number; username: string | null }) =>
+      request<void>(`${adminPath}/${encodeURIComponent(slug)}/entries/${id}/autodarts-username`, { method: 'PUT', body: JSON.stringify({ username }) }),
+    onSuccess: (_, { slug }) => Promise.all([client.invalidateQueries({ queryKey: entryKey(slug) }), client.invalidateQueries({ queryKey: ['admin', 'pending-results'] })]),
   })
 }
 

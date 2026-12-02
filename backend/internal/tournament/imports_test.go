@@ -60,3 +60,13 @@ func TestLegacyBracketIdentityResolutionPreservesDraw(t *testing.T) {
 		t.Fatal(match)
 	}
 }
+
+func TestImportCandidatesMatchEntrantAutodartsUsername(t *testing.T) {
+	entries := []Entry{{ID: 1, DisplayName: "Alice", AutodartsUsername: "ace180"}, {ID: 2, DisplayName: "Bob"}}
+	event := Event{Slug: "cup", MatchFormat: DefaultMatchFormat(), Bracket: buildBracket(entries)}
+	players := []autodarts.Player{{ID: "a", DisplayName: "ace180", LegsWon: 3}, {ID: "b", DisplayName: "Bob", LegsWon: 1}}
+	candidates := event.ImportCandidates(entries, nil, autodarts.Import{Players: players})
+	if len(candidates) != 1 || len(candidates[0].Mappings) != 1 || candidates[0].Mappings[0]["a"] != 1 {
+		t.Fatalf("mapped username not matched: %+v", candidates)
+	}
+}

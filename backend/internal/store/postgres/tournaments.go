@@ -7,10 +7,11 @@ import (
 	"github.com/greg/darts-league/backend/internal/league"
 	"github.com/greg/darts-league/backend/internal/tournament"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const tournamentColumns = `slug, name, to_char(starts_on, 'YYYY-MM-DD'), COALESCE(to_char(ends_on, 'YYYY-MM-DD'), ''), registration_open, bracket, game_variant, legs_to_win, pairing, pairs`
-const tournamentEntryColumns = `id, display_name, nickname, registered_at`
+const tournamentEntryColumns = `id, display_name, nickname, registered_at, COALESCE(autodarts_username, '')`
 
 func scanTournament(row pgx.Row) (tournament.Event, error) {
 	var event tournament.Event
@@ -141,7 +142,7 @@ func lockTournament(ctx context.Context, tx pgx.Tx, slug string) (tournament.Eve
 
 func scanTournamentEntry(row pgx.Row) (tournament.Entry, error) {
 	var entry tournament.Entry
-	err := row.Scan(&entry.ID, &entry.DisplayName, &entry.Nickname, &entry.RegisteredAt)
+	err := row.Scan(&entry.ID, &entry.DisplayName, &entry.Nickname, &entry.RegisteredAt, &entry.AutodartsUsername)
 	entry.RegisteredAt = entry.RegisteredAt.UTC()
 	return entry, err
 }
@@ -234,6 +235,24 @@ func listTournamentEntries(ctx context.Context, db database, slug string) ([]tou
 		entries = []tournament.Entry{}
 	}
 	return entries, err
+}
+
+func (s *Store) SetTournamentEntryAutodartsUsername(ctx context.Context, slug string, id int64, username *string) error {
+	if _, err := s.GetTournament(ctx, slug); err != nil {
+		return err
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE tournament_entries SET autodarts_username = $3 WHERE tournament_slug = $1 AND id = $2`, slug, id, username)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return league.ErrAutodartsUsernameConflict
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return tournament.ErrEntryNotFound
+	}
+	return nil
 }
 
 func (s *Store) DeleteTournamentEntry(ctx context.Context, slug string, id int64) error {

@@ -33,6 +33,7 @@ func (h TournamentHandler) RegisterRoutes(mux *http.ServeMux, requireAdmin func(
 	mux.HandleFunc("PUT /api/admin/tournaments/{slug}/matches/{number}/score", requireAdmin(h.correctScore))
 	mux.HandleFunc("GET /api/admin/tournaments/{slug}/entries", requireAdmin(h.listEntries))
 	mux.HandleFunc("DELETE /api/admin/tournaments/{slug}/entries/{id}", requireAdmin(h.deleteEntry))
+	mux.HandleFunc("PUT /api/admin/tournaments/{slug}/entries/{id}/autodarts-username", requireAdmin(h.setEntryAutodartsUsername))
 }
 
 type tournamentSummary struct {
@@ -356,6 +357,25 @@ func (h TournamentHandler) deleteEntry(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h TournamentHandler) setEntryAutodartsUsername(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid_entry_id", "Entry id must be a positive integer.")
+		return
+	}
+	var req struct {
+		Username *string `json:"username"`
+	}
+	if !readTournamentJSON(w, r, &req) {
+		return
+	}
+	if err := h.Service.SetEntryAutodartsUsername(r.Context(), r.PathValue("slug"), id, req.Username); err != nil {
+		writeTournamentError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func readTournamentJSON[T any](w http.ResponseWriter, r *http.Request, dst *T) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -417,6 +437,8 @@ func writeTournamentError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "not_enough_entrants", "At least two entrants are required to start the tournament.")
 	case errors.Is(err, league.ErrRegistrationClosed):
 		writeError(w, http.StatusConflict, "registration_closed", "Registration is closed for this tournament.")
+	case errors.Is(err, league.ErrAutodartsUsernameConflict):
+		writeError(w, http.StatusConflict, "autodarts_username_conflict", "Username is already mapped in this tournament.")
 	case errors.Is(err, league.ErrDuplicatePlayerName):
 		writeError(w, http.StatusConflict, "duplicate_display_name", "Display name is already registered for this tournament.")
 	default:
