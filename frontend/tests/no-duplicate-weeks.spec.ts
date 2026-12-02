@@ -40,8 +40,8 @@ test('32 players in one division: no match pairing appears in more than one week
 
   for (const [displayName, nickname] of players) {
     await page.goto('/register?new=1')
-    await expect(page.getByLabel('Display name')).toBeEnabled()
-    await page.getByLabel('Display name').fill(displayName)
+    await expect(page.getByLabel('Full name')).toBeEnabled()
+    await page.getByLabel('Full name').fill(displayName)
     await page.getByLabel('Nickname').fill(nickname)
     await page.getByRole('button', { name: /register for the league/i }).click()
     await expect(page.getByText(new RegExp(`${nickname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} is registered and waiting for division assignment`, 'i'))).toBeVisible()
