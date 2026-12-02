@@ -6,7 +6,9 @@ import (
 
 	"github.com/greg/darts-league/backend/internal/league"
 	"github.com/greg/darts-league/backend/internal/playerstats"
+	"github.com/greg/darts-league/backend/internal/tournament"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:embed identity.sql
@@ -163,4 +165,61 @@ func verifyReturningIdentity(ctx context.Context, tx pgx.Tx, identityID, seasonI
 		return league.ErrDuplicatePlayerName
 	}
 	return nil
+}
+
+func (s *Store) EntriesForIdentity(ctx context.Context, id int64) ([]playerstats.IdentityEntry, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT 'league', id, season_id::text, display_name, COALESCE(nickname, '')
+		FROM players WHERE identity_id = $1
+		UNION ALL
+		SELECT 'tournament', id, tournament_slug, display_name, nickname
+		FROM tournament_entries WHERE identity_id = $1
+		ORDER BY 1, 2
+	`, id)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (playerstats.IdentityEntry, error) {
+		entry := playerstats.IdentityEntry{IdentityID: id}
+		err := row.Scan(&entry.Kind, &entry.EntryID, &entry.Scope, &entry.DisplayName, &entry.Nickname)
+		return entry, err
+	})
+}
+
+func (s *Store) ReadCareerSnapshot(ctx context.Context, read func(league.Store, tournament.Store, playerstats.IdentityStore) error) error {
+	pool, ok := s.pool.(*pgxpool.Pool)
+	if !ok {
+		return read(s, s, s)
+	}
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	store := &Store{pool: tx}
+	if err := read(store, store, store); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) CompetitionIdentityIDs(ctx context.Context, kind, scope string) (map[int64]int64, error) {
+	query := `SELECT id, identity_id FROM tournament_entries WHERE tournament_slug = $1`
+	if kind == "league" {
+		query = `SELECT id, identity_id FROM players WHERE season_id = $1::text::bigint`
+	}
+	rows, err := s.pool.Query(ctx, query, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make(map[int64]int64)
+	for rows.Next() {
+		var entryID, identityID int64
+		if err := rows.Scan(&entryID, &identityID); err != nil {
+			return nil, err
+		}
+		ids[entryID] = identityID
+	}
+	return ids, rows.Err()
 }

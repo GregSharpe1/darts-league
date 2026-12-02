@@ -94,6 +94,24 @@ func (h TournamentHandler) getTournament(w http.ResponseWriter, r *http.Request)
 	}
 	response := publicTournament{Event: event}
 	response.Pairs = nil
+	if len(event.Bracket) > 0 {
+		ids, err := h.Profiles.CompetitionIdentityIDs(r.Context(), "tournament", event.Slug)
+		if err == nil && len(ids) > 0 {
+			response.PlayerIdentities = make(map[int64]int64)
+			for _, match := range event.Bracket[0] {
+				for _, slot := range match.Slots {
+					if id := ids[slot.EntryID]; !slot.Bye && id > 0 {
+						response.PlayerIdentities[slot.EntryID] = id
+					}
+				}
+			}
+			for _, pair := range event.Pairs {
+				if response.PlayerIdentities[pair[0]] > 0 && ids[pair[1]] > 0 {
+					response.PlayerIdentities[pair[1]] = ids[pair[1]]
+				}
+			}
+		}
+	}
 	if len(event.Bracket) > 0 && len(event.Pairs) > 0 {
 		entries, err := h.Service.Store.ListTournamentEntries(r.Context(), event.Slug)
 		if err != nil {
@@ -122,7 +140,8 @@ type bracketPlayer struct {
 
 type publicTournament struct {
 	tournament.Event
-	BracketTeams map[int64][2]bracketPlayer `json:"bracket_teams,omitempty"`
+	BracketTeams     map[int64][2]bracketPlayer `json:"bracket_teams,omitempty"`
+	PlayerIdentities map[int64]int64            `json:"player_identities,omitempty"`
 }
 
 func (h TournamentHandler) register(w http.ResponseWriter, r *http.Request) {

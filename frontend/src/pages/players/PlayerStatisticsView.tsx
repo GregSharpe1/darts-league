@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { PlayerStatistics } from '../../lib/playerStatistics'
+import type { PlayerStatistics, PlayerTotals } from '../../lib/playerStatistics'
 import { PlayerDisplayName } from './PlayerPlacements'
 import { PlayerPhoto } from './PlayerPhoto'
 import { PlayerThrows } from './PlayerThrows'
@@ -16,10 +16,7 @@ function Metric({ label, value, known, total, note }: {
 const average = (value: number | null) => value === null ? null : value.toFixed(2)
 
 export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly stats: PlayerStatistics; readonly admin: boolean; readonly placements?: ReactNode }) {
-  const c = s.coverage
   const prefix = admin ? '/admin' : ''
-  const checkout = s.checkout_hits === null || s.checkout_attempts === null ? null :
-    s.checkout_attempts === 0 ? '0 / 0 - no attempts' : `${s.checkout_hits} / ${s.checkout_attempts} (${s.checkout_percentage?.toFixed(1)}%)`
   return <>
     <div className="player-hero content-panel">
       <div className="player-hero-heading">
@@ -37,19 +34,7 @@ export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly
       </dl>
     </div>
     {placements}
-    <section className="content-panel" aria-labelledby="player-metrics-title">
-      <div className="player-section-heading"><h2 id="player-metrics-title">Scoring & finishing</h2><span>{c.matches_with_detail} of {c.eligible_matches} matches with throw detail</span></div>
-      <p className="player-note">Coverage is specific to each metric. Values describe known evidence, not estimates for missing matches.</p>
-      <div className="player-metrics">
-        <Metric label="Mean match average" value={average(s.match_average_mean)} known={c.match_average_mean} total={c.eligible_matches} note="Arithmetic mean of known match averages, including manual results." />
-        <Metric label="Dart-weighted average" value={average(s.dart_weighted_average)} known={c.dart_weighted_average} total={c.eligible_matches} note="3 x total points / actual darts, from complete validated histories only." />
-        <Metric label="First-nine match average mean" value={average(s.first_nine_match_average_mean)} known={c.first_nine_match_average_mean} total={c.eligible_matches} note="Mean of known per-match first-nine averages; not dart-weighted or per-leg." />
-        <Metric label="Checkout hits / attempts" value={checkout} known={c.checkout} total={c.eligible_matches} note="Sum of known hits / sum of known attempts, not a mean of percentages." />
-        <Metric label="180s" value={s.total_180} known={c.total_180} total={c.eligible_matches} note="Sum of known match totals; partial visits are not extrapolated." />
-        <Metric label="Best leg" value={s.best_leg_darts === null ? null : `${s.best_leg_darts} darts`} known={c.best_leg_darts} total={c.eligible_matches} note="Fewest actual darts in a won leg from complete validated history." />
-        <Metric label="Highest finish" value={s.highest_finish} known={c.highest_finish} total={c.eligible_matches} note="Highest known supplied or witnessed checkout, not a claim of full coverage." />
-      </div>
-    </section>
+    <PlayerScoringMetrics totals={s} />
     <PlayerThrows stats={s} />
     <section className="content-panel" aria-labelledby="player-history-title">
       <div className="player-section-heading"><h2 id="player-history-title">Match history</h2><span>{s.played} eligible matches</span></div>
@@ -63,4 +48,25 @@ export function PlayerStatisticsView({ stats: s, admin, placements }: { readonly
         </li>)}</ol>}
     </section>
   </>
+}
+
+export function PlayerScoringMetrics({ totals: s }: { readonly totals: PlayerTotals }) {
+  const c = s.coverage
+  const checkout = s.checkout_hits === null || s.checkout_attempts === null ? null :
+    s.checkout_attempts === 0 ? '0 / 0 - no attempts' : `${s.checkout_hits} / ${s.checkout_attempts} (${s.checkout_percentage?.toFixed(1)}%)`
+  return (
+    <section className="content-panel" aria-labelledby="player-metrics-title">
+      <div className="player-section-heading"><h2 id="player-metrics-title">Scoring & finishing</h2><span>{c.matches_with_detail} of {c.eligible_matches} matches with throw detail</span></div>
+      <p className="player-note">Coverage is specific to each metric. Values describe known evidence, not estimates for missing matches.</p>
+      <div className="player-metrics">
+        <Metric label="Mean match average" value={average(s.match_average_mean)} known={c.match_average_mean} total={c.eligible_matches} note="Arithmetic mean of known match averages, including manual results." />
+        <Metric label="Dart-weighted average" value={average(s.dart_weighted_average)} known={c.dart_weighted_average} total={c.eligible_matches} note="3 x total points / actual darts, from complete validated histories only." />
+        <Metric label="First-nine match average mean" value={average(s.first_nine_match_average_mean)} known={c.first_nine_match_average_mean} total={c.eligible_matches} note="Mean of known per-match first-nine averages; not dart-weighted or per-leg." />
+        <Metric label="Checkout hits / attempts" value={checkout} known={c.checkout} total={c.eligible_matches} note="Sum of known hits / sum of known attempts, not a mean of percentages." />
+        <Metric label="180s" value={s.total_180} known={c.total_180} total={c.eligible_matches} note="Sum of known match totals; partial visits are not extrapolated." />
+        <Metric label="Best leg" value={s.best_leg_darts === null ? null : `${s.best_leg_darts} darts`} known={c.best_leg_darts} total={c.eligible_matches} note="Fewest actual darts in a won leg from complete validated history." />
+        <Metric label="Highest finish" value={s.highest_finish} known={c.highest_finish} total={c.eligible_matches} note="Highest known supplied or witnessed checkout, not a claim of full coverage." />
+      </div>
+    </section>
+  )
 }

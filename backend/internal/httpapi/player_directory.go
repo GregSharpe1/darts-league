@@ -16,6 +16,7 @@ type PlayerDirectoryHandler struct {
 func (h PlayerDirectoryHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/players/profiles", matchNoStore(h.createSignupProfile))
 	mux.HandleFunc("GET /api/players", matchNoStore(h.directory))
+	mux.HandleFunc("GET /api/players/{identityID}", matchNoStore(h.career))
 	mux.HandleFunc("GET /api/players/records", matchNoStore(h.records))
 	mux.HandleFunc("GET /api/seasons/{seasonID}/players/{playerID}/placements", matchNoStore(h.leaguePlacements))
 	mux.HandleFunc("GET /api/tournaments/{slug}/players/{entryID}/placements", matchNoStore(h.tournamentPlacements))
@@ -45,6 +46,23 @@ func (h PlayerDirectoryHandler) directory(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, http.StatusOK, profiles)
+}
+
+func (h PlayerDirectoryHandler) career(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("identityID"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusNotFound, "not_found", "Player not found.")
+		return
+	}
+	career, err := h.Service.ForIdentity(r.Context(), id)
+	switch {
+	case errors.Is(err, league.ErrPlayerNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "Player not found.")
+	case err != nil:
+		writeError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "Player statistics are temporarily unavailable.")
+	default:
+		writeJSON(w, http.StatusOK, career)
+	}
 }
 
 func (h PlayerDirectoryHandler) records(w http.ResponseWriter, r *http.Request) {

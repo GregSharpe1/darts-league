@@ -82,6 +82,7 @@ export type PublicFixturesResponse = {
 }
 
 export type StandingRow = {
+  identity_id?: number
   player_id?: number
   player: string
   display_name: string

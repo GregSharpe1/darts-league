@@ -10,6 +10,8 @@ type playerStatisticsAccumulator struct {
 	result              *PlayerStatistics
 	averages, firstNine float64
 	points, darts       int
+	recordedThrows      int
+	summaryOnly         bool
 }
 
 func (a *playerStatisticsAccumulator) addMatch(m PlayerStatisticsMatch) {
@@ -28,7 +30,9 @@ func (a *playerStatisticsAccumulator) addMatch(m PlayerStatisticsMatch) {
 		a.averages += *m.MatchAverage
 		r.Coverage.MatchAverageMean++
 	}
-	r.History = append(r.History, m)
+	if !a.summaryOnly {
+		r.History = append(r.History, m)
+	}
 }
 
 func (a *playerStatisticsAccumulator) addImport(record ImportRecord, fixtureID int64) {
@@ -59,7 +63,7 @@ func (a *playerStatisticsAccumulator) addImport(record ImportRecord, fixtureID i
 	}
 	var best *int
 	detail := record.Import.Detail
-	throwsBefore, positionsBefore := len(r.Throws), r.Coverage.KnownPositions
+	throwsBefore, positionsBefore := a.recordedThrows, r.Coverage.KnownPositions
 	points, darts := 0, 0
 	if detail != nil {
 		r.Coverage.MatchesWithDetail++
@@ -92,7 +96,10 @@ func (a *playerStatisticsAccumulator) addImport(record ImportRecord, fixtureID i
 							r.Coverage.PlottablePositions++
 						}
 					}
-					r.Throws = append(r.Throws, PlayerStatisticsThrow{FixtureID: fixtureID, LegNumber: leg.Number, VisitNumber: visit.Number, ThrowNumber: dart.Number, Segment: dart.Segment, EntryType: dart.EntryType, Position: position, Plottable: plottable})
+					a.recordedThrows++
+					if !a.summaryOnly {
+						r.Throws = append(r.Throws, PlayerStatisticsThrow{FixtureID: fixtureID, LegNumber: leg.Number, VisitNumber: visit.Number, ThrowNumber: dart.Number, Segment: dart.Segment, EntryType: dart.EntryType, Position: position, Plottable: plottable})
+					}
 				}
 			}
 			if detail.Coverage == "complete" && leg.Completed && leg.WinnerID != nil && *leg.WinnerID == sourceID && legDarts > 0 && (best == nil || legDarts < *best) {
@@ -107,7 +114,7 @@ func (a *playerStatisticsAccumulator) addImport(record ImportRecord, fixtureID i
 			r.Coverage.DartWeightedAverage++
 		}
 	}
-	if len(r.Throws) > throwsBefore {
+	if a.recordedThrows > throwsBefore {
 		r.Coverage.MatchesWithRecordedThrows++
 	}
 	if r.Coverage.KnownPositions > positionsBefore {
@@ -134,7 +141,7 @@ func (a *playerStatisticsAccumulator) finish() {
 	if r.CheckoutAttempts != nil {
 		r.CheckoutPercentage = statisticsRatio(100*float64(*r.CheckoutHits), *r.CheckoutAttempts)
 	}
-	r.Coverage.RecordedThrows = len(r.Throws)
+	r.Coverage.RecordedThrows = a.recordedThrows
 	r.Coverage.PositionFraction = statisticsRatio(float64(r.Coverage.KnownPositions), r.Coverage.RecordedThrows)
 }
 

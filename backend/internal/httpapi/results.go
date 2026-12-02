@@ -6,10 +6,12 @@ import (
 	"strconv"
 
 	"github.com/greg/darts-league/backend/internal/league"
+	"github.com/greg/darts-league/backend/internal/playerstats"
 )
 
 type ResultHandler struct {
-	results league.ResultService
+	results  league.ResultService
+	Profiles playerstats.Service
 }
 
 func NewResultHandler(results league.ResultService) ResultHandler {
@@ -32,6 +34,7 @@ type resultRequest struct {
 }
 
 type standingRowResponse struct {
+	IdentityID    int64    `json:"identity_id,omitempty"`
 	PlayerID      int64    `json:"player_id"`
 	Player        string   `json:"player"`
 	DisplayName   string   `json:"display_name"`
@@ -51,10 +54,16 @@ func (h ResultHandler) handleStandings(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, err)
 		return
 	}
+	var identities map[int64]int64
+	if len(rows) > 0 {
+		// Keep season links available if identity data is temporarily unavailable.
+		identities, _ = h.Profiles.CompetitionIdentityIDs(r.Context(), "league", strconv.FormatInt(rows[0].SeasonID, 10))
+	}
 	response := make([]standingRowResponse, 0, len(rows))
 	for _, row := range rows {
 		response = append(response, standingRowResponse{
 			PlayerID:      row.PlayerID,
+			IdentityID:    identities[row.PlayerID],
 			Player:        row.PreferredName,
 			DisplayName:   row.DisplayName,
 			Played:        row.Played,

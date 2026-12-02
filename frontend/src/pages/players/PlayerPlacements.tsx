@@ -17,7 +17,7 @@ type LeagueSeason = {
   name: string
 }
 
-type Placements = {
+export type Placements = {
   name: string
   display_name?: string
   league: Placement | null
@@ -56,7 +56,7 @@ function PlacementCard({ label, placement, empty }: {
   </div>
 }
 
-function PlacementSection({ placements }: { placements: Placements }) {
+export function PlacementSection({ placements }: { placements: Placements }) {
   const { singles, doubles } = placements.tournament_formats ?? {}
   const hasBothFormats = singles !== undefined && doubles !== undefined
   return <section className="content-panel" aria-labelledby="player-placements-title">

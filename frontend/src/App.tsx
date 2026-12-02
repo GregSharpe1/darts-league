@@ -19,6 +19,7 @@ import { PlayerIdentityPage } from './pages/admin/PlayerIdentityPage'
 import { DivisionAdminPage } from './pages/admin/DivisionAdminPage'
 import { PendingResultsPage } from './pages/admin/PendingResultsPage'
 import { MatchPage } from './pages/matches/MatchPage'
+import { PlayerCareerPage } from './pages/players/PlayerCareerPage'
 import { PlayerPage } from './pages/players/PlayerPage'
 import { PlayerDirectoryPage } from './pages/players/PlayerDirectoryPage'
 import { PlayerRecordsPage } from './pages/players/PlayerRecordsPage'
@@ -97,6 +98,7 @@ function App() {
           <Route path="/tournaments/:slug/players/new/:slot" element={<TournamentPlayerSignupPage />} />
           <Route path="/matches/:fixtureId" element={<MatchPage />} />
           <Route path="/players" element={<PlayerDirectoryPage />} />
+          <Route path="/players/:identityId" element={<PlayerCareerPage />} />
           <Route path="/players/records" element={<PlayerRecordsPage />} />
           <Route path="/players/tournaments/:slug/:entryId" element={<TournamentPlayerPage />} />
           <Route path="/seasons/:seasonId/players/:playerId" element={<PlayerPage />} />

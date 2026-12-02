@@ -27,6 +27,7 @@ type Result struct {
 }
 
 type StandingRow struct {
+	SeasonID      int64
 	PlayerID      int64
 	DisplayName   string
 	PreferredName string
@@ -105,6 +106,7 @@ func BuildStandings(players []Player, fixtures []Fixture, results []Result) []St
 	for _, player := range players {
 		rowsByID[player.ID] = &StandingRow{
 			PlayerID:      player.ID,
+			SeasonID:      player.SeasonID,
 			DisplayName:   player.DisplayName,
 			PreferredName: player.PreferredName(),
 		}

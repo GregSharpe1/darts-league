@@ -65,6 +65,8 @@ export function StandingsPage() {
               <tbody>
                 {standings.map((row, index) => {
                   const promotion = higherDivision && index < 2
+                  const profilePath = row.identity_id ? `/players/${row.identity_id}` :
+                    row.player_id && seasonQuery.data?.id ? `/seasons/${seasonQuery.data.id}/players/${row.player_id}` : undefined
                   const relegation = lowerDivision && index >= standings.length - 2
 
                   return (
@@ -72,7 +74,7 @@ export function StandingsPage() {
                       <td className="player-cell">
                         <strong>
                           <span className="position-badge" aria-label={`Position ${index + 1}`}>{index + 1}</span>
-                          {row.player_id && seasonQuery.data?.id ? <Link className="text-link" to={`/seasons/${seasonQuery.data.id}/players/${row.player_id}`}>{row.player}</Link> : row.player}
+                          {profilePath ? <Link className="text-link" to={profilePath}>{row.player}</Link> : row.player}
                         </strong>
                         <span>{row.display_name}</span>
                         {promotion || relegation ? (

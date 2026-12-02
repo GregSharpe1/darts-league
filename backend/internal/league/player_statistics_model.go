@@ -7,11 +7,18 @@ import (
 )
 
 type PlayerStatistics struct {
-	SchemaVersion             string                   `json:"schema_version"`
-	SeasonID                  int64                    `json:"season_id"`
-	PlayerID                  int64                    `json:"player_id"`
-	DisplayName               string                   `json:"display_name,omitempty"`
-	PreferredName             string                   `json:"preferred_name"`
+	SchemaVersion string `json:"schema_version"`
+	SeasonID      int64  `json:"season_id"`
+	PlayerID      int64  `json:"player_id"`
+	DisplayName   string `json:"display_name,omitempty"`
+	PreferredName string `json:"preferred_name"`
+	PlayerTotals
+	History []PlayerStatisticsMatch `json:"history"`
+	Throws  []PlayerStatisticsThrow `json:"throws"`
+}
+
+// PlayerTotals is the compact match summary shared by season and career views.
+type PlayerTotals struct {
 	Played                    int                      `json:"played"`
 	Won                       int                      `json:"won"`
 	Lost                      int                      `json:"lost"`
@@ -29,8 +36,6 @@ type PlayerStatistics struct {
 	BestLegDarts              *int                     `json:"best_leg_darts"`
 	HighestFinish             *int                     `json:"highest_finish"`
 	Coverage                  PlayerStatisticsCoverage `json:"coverage"`
-	History                   []PlayerStatisticsMatch  `json:"history"`
-	Throws                    []PlayerStatisticsThrow  `json:"throws"`
 }
 
 // Metric counts are known matches, not darts, legs, or all scheduled fixtures.
