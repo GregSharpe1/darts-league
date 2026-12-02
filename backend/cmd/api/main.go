@@ -70,6 +70,14 @@ func main() {
 	httpapi.ReturningRegistrationHandler{Profiles: playerProfiles, Registration: registrationService, Tournament: tournamentService}.RegisterRoutes(mux)
 	httpapi.RegisterPlayerPhotoRoutes(mux, identities)
 	httpapi.PlayerIdentityHandler{Store: playerProfiles.Identities}.RegisterRoutes(mux, authHandler.RequireAdmin)
+	mappings, ok := store.(httpapi.IdentityAutodartsMappingStore)
+	if !ok {
+		mappings = playerstats.MemoryIdentityAutodartsMappings{
+			Identities: identities.(*playerstats.MemoryIdentities),
+			League:     store.(*league.MemoryStore), Tournament: tournamentStore.(*tournament.MemoryStore),
+		}
+	}
+	httpapi.RegisterIdentityAutodartsMappings(mux, authHandler.RequireAdmin, mappings)
 	versionHandler.RegisterRoutes(mux)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
