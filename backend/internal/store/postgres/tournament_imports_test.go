@@ -351,3 +351,44 @@ func TestTournamentImportUsesLinkedLeagueAutodartsUsernames(t *testing.T) {
 		t.Fatalf("linked league username was not matched: %+v", out.Pending)
 	}
 }
+
+func TestTournamentImportUsesEntrantAutodartsUsernames(t *testing.T) {
+	ctx := context.Background()
+	store, importer, _, _ := autoPG(t)
+	service := tournament.Service{Store: store, Now: time.Now}
+	if _, err := service.Create(ctx, "guest cup", "2026-06-16", "", tournament.MatchFormat{GameVariant: "501", LegsToWin: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, "guest-cup", true); err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, name := range []string{"Guest One", "Guest Two"} {
+		entry, err := store.CreateTournamentEntry(ctx, "guest-cup", tournament.Entry{DisplayName: name, RegisteredAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, entry.ID)
+	}
+	for i, username := range []string{"guest-one-ad", "guest-two-ad"} {
+		if err := service.SetEntryAutodartsUsername(ctx, "guest-cup", ids[i], &username); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := service.SetEntryAutodartsUsername(ctx, "guest-cup", ids[1], new(string)); !errors.Is(err, league.ErrAutodartsUsernameInvalid) {
+		t.Fatalf("blank username: %v", err)
+	}
+	taken := "guest-one-ad"
+	if err := service.SetEntryAutodartsUsername(ctx, "guest-cup", ids[1], &taken); !errors.Is(err, league.ErrAutodartsUsernameConflict) {
+		t.Fatalf("duplicate username: %v", err)
+	}
+	if _, err := store.SetTournamentRegistration(ctx, "guest-cup", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StartTournament(ctx, "guest-cup"); err != nil {
+		t.Fatal(err)
+	}
+	if out := deliverCup(t, importer, cupPayload("guest-match", "guest-one-ad", "guest-two-ad", 3)); out.Pending.Status != league.PendingResultStatusConfirmed {
+		t.Fatalf("entrant username was not matched: %+v", out.Pending)
+	}
+}

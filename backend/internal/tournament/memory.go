@@ -194,6 +194,28 @@ func (s *MemoryStore) ListTournamentEntries(_ context.Context, slug string) ([]E
 	return append([]Entry{}, s.entries[slug]...), nil
 }
 
+func (s *MemoryStore) SetTournamentEntryAutodartsUsername(_ context.Context, slug string, id int64, username *string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.events[slug]; !exists {
+		return ErrNotFound
+	}
+	entries := s.entries[slug]
+	index := slices.IndexFunc(entries, func(entry Entry) bool { return entry.ID == id })
+	if index < 0 {
+		return ErrEntryNotFound
+	}
+	name := ""
+	if username != nil {
+		name = *username
+		if slices.ContainsFunc(entries, func(entry Entry) bool { return entry.ID != id && entry.AutodartsUsername == name }) {
+			return league.ErrAutodartsUsernameConflict
+		}
+	}
+	entries[index].AutodartsUsername = name
+	return nil
+}
+
 func (s *MemoryStore) DeleteTournamentEntry(_ context.Context, slug string, id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/greg/darts-league/backend/internal/autodarts"
 	"github.com/greg/darts-league/backend/internal/league"
 	"golang.org/x/text/unicode/norm"
 )
@@ -57,6 +58,7 @@ type Entry struct {
 	ID                  int64     `json:"id"`
 	DisplayName         string    `json:"display_name"`
 	Nickname            string    `json:"nickname,omitempty"`
+	AutodartsUsername   string    `json:"autodarts_username,omitempty"`
 	RegisteredAt        time.Time `json:"registered_at"`
 }
 
@@ -78,6 +80,7 @@ type Store interface {
 	CreateTournamentEntry(context.Context, string, Entry) (Entry, error)
 	ListTournamentEntries(context.Context, string) ([]Entry, error)
 	DeleteTournamentEntry(context.Context, string, int64) error
+	SetTournamentEntryAutodartsUsername(context.Context, string, int64, *string) error
 }
 
 type RegistrationNotifier interface {
@@ -191,6 +194,18 @@ func (s Service) RegisterEntry(ctx context.Context, slug string, entry Entry) (E
 	}
 	s.notifyRegistration(ctx, slug, created)
 	return created, nil
+}
+
+// SetEntryAutodartsUsername maps an entrant to an exact Autodarts username, or clears it when nil.
+func (s Service) SetEntryAutodartsUsername(ctx context.Context, slug string, id int64, username *string) error {
+	if username != nil {
+		trimmed := strings.TrimSpace(*username)
+		if !utf8.ValidString(trimmed) || !autodarts.ValidLabel(trimmed) {
+			return league.ErrAutodartsUsernameInvalid
+		}
+		username = &trimmed
+	}
+	return s.Store.SetTournamentEntryAutodartsUsername(ctx, slug, id, username)
 }
 
 func (s Service) RegisterTeam(ctx context.Context, slug string, roster [2]Entry) ([2]Entry, error) {

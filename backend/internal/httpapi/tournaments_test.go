@@ -55,6 +55,7 @@ func TestTournamentRegistrationLifecycle(t *testing.T) {
 		{http.MethodPost, adminEvent + "/start"},
 		{http.MethodGet, adminEvent + "/entries"},
 		{http.MethodDelete, adminEvent + "/entries/1"},
+		{http.MethodPut, adminEvent + "/entries/1/autodarts-username"},
 	} {
 		request(endpoint.method, endpoint.path, "", nil, http.StatusUnauthorized)
 	}
@@ -148,6 +149,21 @@ func TestTournamentRegistrationLifecycle(t *testing.T) {
 	public := request("GET", publicEvent, "", nil, http.StatusOK)
 	if public.Body.String() != started.Body.String() || !strings.Contains(public.Body.String(), `"bracket"`) {
 		t.Fatalf("public bracket does not match the published draw: %s", public.Body)
+	}
+	mapping := adminEvent + "/entries/3/autodarts-username"
+	request("PUT", mapping, `{"username":"  maya180  "}`, cookie, http.StatusNoContent)
+	request("PUT", adminEvent+"/entries/4/autodarts-username", `{"username":"maya180"}`, cookie, http.StatusConflict)
+	request("PUT", adminEvent+"/entries/4/autodarts-username", `{"username":" "}`, cookie, http.StatusBadRequest)
+	request("PUT", adminEvent+"/entries/99/autodarts-username", `{"username":"other"}`, cookie, http.StatusNotFound)
+	if res := request("GET", adminEvent+"/entries", "", cookie, http.StatusOK); !strings.Contains(res.Body.String(), `"autodarts_username":"maya180"`) {
+		t.Fatalf("mapped username missing from roster: %s", res.Body)
+	}
+	if strings.Contains(request("GET", publicEvent, "", nil, http.StatusOK).Body.String(), "maya180") {
+		t.Fatal("public event leaked the Autodarts username")
+	}
+	request("PUT", mapping, `{"username":null}`, cookie, http.StatusNoContent)
+	if res := request("GET", adminEvent+"/entries", "", cookie, http.StatusOK); strings.Contains(res.Body.String(), "maya180") {
+		t.Fatalf("cleared username still in roster: %s", res.Body)
 	}
 	directory := request("GET", "/api/tournaments", "", nil, http.StatusOK)
 	var summaries []tournamentSummary

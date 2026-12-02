@@ -143,3 +143,6 @@ ALTER TABLE tournaments
     ADD COLUMN IF NOT EXISTS ends_on DATE CHECK (ends_on >= starts_on),
     ADD COLUMN IF NOT EXISTS pairing TEXT NOT NULL DEFAULT '' CHECK (pairing IN ('', 'random', 'manual')),
     ADD COLUMN IF NOT EXISTS pairs JSONB;
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS autodarts_username TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS tournament_entries_autodarts_username_key
+    ON tournament_entries (tournament_slug, autodarts_username) WHERE autodarts_username IS NOT NULL;
