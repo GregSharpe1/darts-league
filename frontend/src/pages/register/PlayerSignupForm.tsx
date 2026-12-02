@@ -8,6 +8,7 @@ function nameError(value: string, label: string, limit: number, requireFullName 
   // Unicode White_Space matches Go strings.Fields; JS trim also removes U+FEFF.
   const parts = value.split(/\p{White_Space}+/u).filter(Boolean)
   if (Array.from(parts.join(' ')).length > limit) return `${label} must be at most ${limit} characters.`
+  if (parts.length === 0) return `${label} is required.`
   if (requireFullName && parts.length < 2) return 'Enter your first and last name.'
   return ''
 }
@@ -55,8 +56,8 @@ export function PlayerSignupForm({ action, busy, disabled, error, onRegister }: 
         </div>
         <div className="field">
           <label htmlFor="nickname">Nickname</label>
-          <input id="nickname" name="nickname" aria-invalid={Boolean(nicknameError)} aria-describedby="nickname-help nickname-error" value={nickname} onChange={(event) => setNickname(event.target.value)} disabled={disabled || busy} />
-          <span id="nickname-help" className="fixture-meta">Optional. Up to 30 characters.</span>
+          <input id="nickname" name="nickname" required aria-invalid={Boolean(nicknameError)} aria-describedby="nickname-help nickname-error" value={nickname} onChange={(event) => setNickname(event.target.value)} disabled={disabled || busy} />
+          <span id="nickname-help" className="fixture-meta">Required. Up to 30 characters.</span>
           <span id="nickname-error" role="alert">{nicknameError}</span>
         </div>
         <button type="submit" disabled={disabled || busy}>{busy ? 'Registering...' : action}</button>

@@ -22,22 +22,24 @@ it.each([
   ['Full name', 'A\tB'],
   ['Nickname', '\u{1f3af}'.repeat(31)],
   ['Nickname', 'B\u0085'],
+  ['Nickname', '   '],
   ['Full name', '\ufeff' + 'a'.repeat(60)],
 ])('rejects invalid %s without submitting', async (field, value) => {
   const register = await setup()
   fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ada Lovelace' } })
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'The Analyst' } })
   fireEvent.change(screen.getByLabelText(field), { target: { value } })
   fireEvent.click(screen.getByRole('button', { name: 'Register for the league' }))
   expect(screen.getByLabelText(field)).toHaveAttribute('aria-invalid', 'true')
-  expect(screen.getByLabelText(field)).toHaveAccessibleDescription(/first and last name|at most|control characters/i)
+  expect(screen.getByLabelText(field)).toHaveAccessibleDescription(/first and last name|required|at most|control characters/i)
   expect(screen.getByLabelText(field)).toHaveValue(value)
   expect(register).not.toHaveBeenCalled()
 })
 
 it.each([
   ['\u{1f3af}'.repeat(58) + ' A', '\u{1f3af}'.repeat(30)],
-  ['  ' + 'a'.repeat(58) + '   B  ', '  '],
-  ["\u674e O'Brien-\u00e9", ''],
+  ['  ' + 'a'.repeat(58) + '   B  ', '  The Analyst  '],
+  ["\u674e O'Brien-\u00e9", 'The Analyst'],
 ])('accepts valid Unicode input and resets after success', async (displayName, nickname) => {
   const register = await setup()
   fireEvent.change(screen.getByLabelText('Full name'), { target: { value: displayName } })
@@ -51,6 +53,7 @@ it.each([
 
 it('keeps input when the server rejects registration', async () => {
   await setup(409)
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'The Analyst' } })
   fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ada Lovelace' } })
   fireEvent.click(screen.getByRole('button', { name: 'Register for the league' }))
   expect(await screen.findByText('Already registered.')).toBeVisible()
@@ -60,6 +63,8 @@ it('keeps input when the server rejects registration', async () => {
 it('renders returned names as text rather than HTML', async () => {
   await setup(201, '<img src=x onerror=alert(1)>')
   expect(screen.getByLabelText('Full name')).toBeRequired()
+  expect(screen.getByLabelText('Nickname')).toBeRequired()
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'The Analyst' } })
   fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ada Lovelace' } })
   fireEvent.click(screen.getByRole('button', { name: 'Register for the league' }))
   expect(await screen.findByText(/<img src=x onerror=alert\(1\)> is registered/)).toBeVisible()
