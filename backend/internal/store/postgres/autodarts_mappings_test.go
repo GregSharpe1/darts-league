@@ -3,9 +3,13 @@ package postgres
 import (
 	"context"
 	"errors"
-	"github.com/greg/darts-league/backend/internal/league"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"slices"
 	"testing"
+
+	"github.com/greg/darts-league/backend/internal/league"
+	"github.com/greg/darts-league/backend/internal/tournament"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestAutodartsMappingMigrationPersistenceAndRollback(t *testing.T) {
@@ -91,4 +95,63 @@ func TestAutodartsMappingMigrationPersistenceAndRollback(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Username != name {
 		t.Fatalf("history: %+v %v", rows, err)
 	}
+}
+
+func TestIdentityAutodartsMappingUpdatesLinkedEntriesAtomically(t *testing.T) {
+	ctx := context.Background()
+	store := approvalPG(t)
+	_, fixture := approvalFixture(t, store)
+	playerID := fixture.Mapping["seat-a"]
+	var identity int64
+	if err := store.pool.QueryRow(ctx, `SELECT identity_id FROM players WHERE id=$1`, playerID).Scan(&identity); err != nil {
+		t.Fatal(err)
+	}
+	service := tournament.Service{Store: store}
+	for _, name := range []string{"First Cup", "Second Cup"} {
+		event, err := service.Create(ctx, name, "2026-06-16", "", tournament.MatchFormat{GameVariant: "501", LegsToWin: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.SetTournamentRegistration(ctx, event.Slug, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.CreateTournamentEntry(ctx, event.Slug, tournament.Entry{DisplayName: "Linked Alias", ReturningIdentityID: identity}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	other, err := store.CreateTournamentEntry(ctx, "second-cup", tournament.Entry{DisplayName: "Other Entrant"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taken := "already-mapped"
+	if err := store.SetTournamentEntryAutodartsUsername(ctx, "second-cup", other.ID, &taken); err != nil {
+		t.Fatal(err)
+	}
+	assertMappings := func(expected string) {
+		t.Helper()
+		rows, err := store.pool.Query(ctx, `
+			SELECT COALESCE(autodarts_username, '') FROM players WHERE id=$1
+			UNION ALL
+			SELECT COALESCE(autodarts_username, '') FROM tournament_entries WHERE identity_id=$2`, playerID, identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || !slices.Equal(values, []string{expected, expected, expected}) {
+			t.Fatalf("expected all linked mappings to be %q, got %v (%v)", expected, values, err)
+		}
+	}
+	chosen := "resolved"
+	if err := store.SetIdentityAutodartsUsername(ctx, fixture.SeasonID, identity, &chosen); err != nil {
+		t.Fatal(err)
+	}
+	assertMappings(chosen)
+	if err := store.SetIdentityAutodartsUsername(ctx, fixture.SeasonID, identity, &taken); !errors.Is(err, league.ErrAutodartsUsernameConflict) {
+		t.Fatalf("expected a tournament username conflict, got %v", err)
+	}
+	assertMappings(chosen)
+	if err := store.SetIdentityAutodartsUsername(ctx, fixture.SeasonID, identity, nil); err != nil {
+		t.Fatal(err)
+	}
+	assertMappings("")
 }

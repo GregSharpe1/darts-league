@@ -195,24 +195,36 @@ func (s *MemoryStore) ListTournamentEntries(_ context.Context, slug string) ([]E
 }
 
 func (s *MemoryStore) SetTournamentEntryAutodartsUsername(_ context.Context, slug string, id int64, username *string) error {
+	return s.SetTournamentEntryAutodartsUsernames(map[string]int64{slug: id}, username)
+}
+
+func (s *MemoryStore) SetTournamentEntryAutodartsUsernames(targets map[string]int64, username *string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, exists := s.events[slug]; !exists {
-		return ErrNotFound
-	}
-	entries := s.entries[slug]
-	index := slices.IndexFunc(entries, func(entry Entry) bool { return entry.ID == id })
-	if index < 0 {
-		return ErrEntryNotFound
+	indexes := make(map[string]int, len(targets))
+	for slug, id := range targets {
+		if _, exists := s.events[slug]; !exists {
+			return ErrNotFound
+		}
+		entries := s.entries[slug]
+		index := slices.IndexFunc(entries, func(entry Entry) bool { return entry.ID == id })
+		if index < 0 {
+			return ErrEntryNotFound
+		}
+		if username != nil && slices.ContainsFunc(entries, func(entry Entry) bool {
+			return entry.ID != id && entry.AutodartsUsername == *username
+		}) {
+			return league.ErrAutodartsUsernameConflict
+		}
+		indexes[slug] = index
 	}
 	name := ""
 	if username != nil {
 		name = *username
-		if slices.ContainsFunc(entries, func(entry Entry) bool { return entry.ID != id && entry.AutodartsUsername == name }) {
-			return league.ErrAutodartsUsernameConflict
-		}
 	}
-	entries[index].AutodartsUsername = name
+	for slug, index := range indexes {
+		s.entries[slug][index].AutodartsUsername = name
+	}
 	return nil
 }
 

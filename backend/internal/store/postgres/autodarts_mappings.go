@@ -38,3 +38,40 @@ func (s *Store) SetAutodartsUsername(ctx context.Context, seasonID, playerID int
 	}
 	return nil
 }
+
+// SetIdentityAutodartsUsername updates all eligible registrations as one write.
+func (s *Store) SetIdentityAutodartsUsername(ctx context.Context, seasonID, identityID int64, username *string) error {
+	return s.Transaction(ctx, func(store league.Store) error {
+		tx := store.(*Store)
+		if _, err := tx.pool.Exec(ctx, `SELECT pg_advisory_xact_lock(390040)`); err != nil {
+			return err
+		}
+		season, err := tx.GetActiveSeason(ctx)
+		if err != nil {
+			return err
+		}
+		if season.ID != seasonID {
+			return league.ErrSeasonTransition
+		}
+		players, err := tx.pool.Exec(ctx, `UPDATE players SET autodarts_username=$3 WHERE season_id=$1 AND identity_id=$2`, seasonID, identityID, username)
+		if err != nil {
+			return identityMappingError(err)
+		}
+		entries, err := tx.pool.Exec(ctx, `UPDATE tournament_entries SET autodarts_username=$2 WHERE identity_id=$1`, identityID, username)
+		if err != nil {
+			return identityMappingError(err)
+		}
+		if players.RowsAffected()+entries.RowsAffected() == 0 {
+			return league.ErrPlayerNotFound
+		}
+		return nil
+	})
+}
+
+func identityMappingError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return league.ErrAutodartsUsernameConflict
+	}
+	return err
+}
